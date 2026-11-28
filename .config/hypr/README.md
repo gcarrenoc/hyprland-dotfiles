@@ -188,6 +188,7 @@ notifications, lock screen, password dialog, PDF viewer and terminal.
 |---|---|
 | `wallpaper ~/path/image.jpg` | Set the wallpaper and recolour the whole theme from it, login screen included |
 | `~/.config/hypr/scripts/theme --show` | See the colours taken from the wallpaper (swatches in the terminal), without changing anything |
+| `~/.config/hypr/theme-overrides.json` | Your own colour for one wallpaper: `{ "image.jpg": { "menus": "#5c97ae" } }` gives Spotlight, the panels, menus and notifications that colour (tint and buttons); the bar and borders stay automatic. Then `wallpaper ~/.local/share/backgrounds/image.jpg` |
 | `wallpaper --setup-login` | Once: let the login screen follow the wallpaper too (asks for your password once; afterwards every `wallpaper` updates it) |
 | `wallpaper` | Show the current wallpaper |
 

@@ -4,6 +4,10 @@
   theme            sync with the wallpaper setting; regenerate if it changed
   theme --force    regenerate even if the wallpaper is the same
   theme --show     show the colours in use (terminal swatches), change nothing
+  Per wallpaper, by hand: ~/.config/hypr/theme-overrides.json, e.g.
+      { "nebula.jpg": { "menus": "#5c97ae" } }
+  "menus": the colour of Spotlight, the panels, menus and notifications (tint and buttons) for that
+  wallpaper; the bar and window borders stay automatic.
   (set a new wallpaper with:  wallpaper <image>)
 
 1. Uses the wallpaper in gsettings (org.gnome.desktop.background picture-uri,
@@ -20,7 +24,7 @@
    password dialog (hypr/hyprtoolkit.conf), PDF viewer (zathura/colors).
 4. Reloads whatever is running. Dark bar, light menus (tinted), as designed.
 """
-import colorsys, hashlib, math, os, re, subprocess, sys
+import colorsys, hashlib, json, math, os, re, subprocess, sys
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
@@ -29,6 +33,7 @@ LINK = HOME / ".config/hypr/wallpapers/current.jpg"
 ALACRITTY = HOME / ".config/alacritty/wallpaper-colors.toml"
 TMUX = HOME / ".config/tmux/wallpaper.conf"
 CACHE = HOME / ".cache/theme.key"
+OVERRIDES = HOME / ".config/hypr/theme-overrides.json"
 OUT = {
     "waybar": HOME / ".config/waybar/colors.css",
     "hypr": HOME / ".config/hypr/colors.lua",
@@ -64,7 +69,8 @@ src = LINK.resolve()
 if not src.is_file():
     sys.exit("theme: no wallpaper found")
 
-key = hashlib.sha1(f"{src}:{src.stat().st_mtime_ns}:v5".encode()).hexdigest()
+ov_stamp = OVERRIDES.stat().st_mtime_ns if OVERRIDES.exists() else 0
+key = hashlib.sha1(f"{src}:{src.stat().st_mtime_ns}:{ov_stamp}:v6".encode()).hexdigest()
 if "--force" not in sys.argv and "--show" not in sys.argv and ALACRITTY.exists() and TMUX.exists() \
         and all(p.exists() for p in OUT.values()) and CACHE.exists() and CACHE.read_text() == key:
     sys.exit(0)
@@ -280,11 +286,22 @@ D = {   # dark: the bar
     "text": hls(H, 0.92, sat(0.45)), "star": "#ffffff", "alert": raw_hls(355 / 360, 0.72, 0.85),
     "accent": accent_at(0.76),
 }
+# menus, panels, Spotlight, notifications: the photo's tint, or a colour chosen for this wallpaper by hand
+HM, msat, CM, HMA, MENUS_FROM = H, sat, AC, HA, "automatic"
+try:
+    chosen = json.loads(OVERRIDES.read_text()).get(src.name, {}).get("menus") if OVERRIDES.exists() else None
+    if chosen and re.fullmatch(r"#[0-9a-fA-F]{6}", chosen):
+        _, c_, h_ = lch_of(chosen)
+        HM, msat, HMA, MENUS_FROM = h_, (lambda v: v), h_, f"{chosen} (theme-overrides.json)"
+        CM = min(max(c_ * 1.35, 0.07), 0.17)
+except (ValueError, AttributeError):
+    print("theme: ~/.config/hypr/theme-overrides.json isn't valid JSON; ignored", file=sys.stderr)
+
 L = {   # light: launcher, menus, notifications, lock-screen box
-    "bg": hls(H, 0.96, sat(0.30)), "alt": hls(H, 0.89, sat(0.28)), "fg": hls(H, 0.13, sat(0.35)),
-    "muted": hls(H, 0.52, sat(0.18)), "sel": hls(H, 0.40, sat(min(max(S, 0.3), 0.55))),
-    "border": hls(H, 0.82, sat(0.25)), "alert": raw_hls(355 / 360, 0.38, 0.62),   # ≥ 4.5:1 on the frosted panels, also over dark windows
-    "hint": hls(H, 0.26, sat(0.22)),   # secondary text on frosted glass (≈ 4.4:1 over dark windows; "muted" is too light there)
+    "bg": hls(HM, 0.96, msat(0.30)), "alt": hls(HM, 0.89, msat(0.28)), "fg": hls(HM, 0.13, msat(0.35)),
+    "muted": hls(HM, 0.52, msat(0.18)), "sel": hls(HM, 0.40, msat(min(max(S, 0.3), 0.55))),
+    "border": hls(HM, 0.82, msat(0.25)), "alert": raw_hls(355 / 360, 0.38, 0.62),   # ≥ 4.5:1 on the frosted panels, also over dark windows
+    "hint": hls(HM, 0.26, msat(0.22)),   # secondary text on frosted glass (≈ 4.4:1 over dark windows; "muted" is too light there)
 }
 
 
@@ -315,7 +332,7 @@ for name, need in (("text", 7), ("light", 7), ("steel", 4.5), ("muted", 4.5), ("
     D[name] = readable(D[name], D["pill"], need)          # on the bar's pills
 # "selected" = the colour of buttons, selections, toggles and sliders: the accent (like macOS), dark enough
 # for white text on it, and as a text colour (Spotlight's search icon, links) readable on the light menus
-L["sel"] = readable(oklch_hex(0.62, AC, HA), "#ffffff", 4.5)
+L["sel"] = readable(oklch_hex(0.62, CM, HMA), "#ffffff", 4.5)
 for name, need in (("fg", 7), ("hint", 4.5), ("sel", 4.5), ("alert", 4.5)):
     L[name] = readable(L[name], L["alt"], need)            # on the light menus, panels and notifications
 
@@ -326,7 +343,8 @@ if "--show" in sys.argv:                                 # swatches in the termi
     print(f"{src.name}\n  main tint {round(H * 360)}°, colourfulness {S:.2f}{' (neutral image)' if NEUTRAL else ''}"
           f" · accent {round(HA * 360)}° from the {ACCENT_FROM}")
     print("  bar:   " + "   ".join(swatch(k, D[k]) for k in ("pill", "text", "light", "steel", "muted", "accent")))
-    print("  menus: " + "   ".join(swatch(k, L[k]) for k in ("bg", "alt", "fg", "hint", "sel", "border")))
+    print("  menus: " + "   ".join(swatch(k, L[k]) for k in ("bg", "alt", "fg", "hint", "sel", "border"))
+          + f"   (colour: {MENUS_FROM})")
     print("  borders: " + swatch("active", accent_at(0.76)) + "   terminal: " + swatch("bg", bg) + " " + swatch("fg", fg))
     sys.exit(0)
 
@@ -354,7 +372,7 @@ def rgb(c):
 
 SN = {  # swaync variables: light frosted cards like the menus
     "cc-bg": rgba(L["alt"], 0.70), "noti-border-color": L["border"],
-    "noti-bg-darker": L["alt"], "noti-bg-hover": hls(H, 0.92, 0.30), "noti-bg-focus": rgba(L["sel"], 0.10),
+    "noti-bg-darker": L["alt"], "noti-bg-hover": hls(HM, 0.92, msat(0.30)), "noti-bg-focus": rgba(L["sel"], 0.10),
     "noti-close-bg": rgba(L["fg"], 0.08), "noti-close-bg-hover": rgba(L["fg"], 0.16),
     "text-color": L["fg"], "text-color-disabled": L["hint"], "bg-selected": L["sel"], "alert": L["alert"],
 }
