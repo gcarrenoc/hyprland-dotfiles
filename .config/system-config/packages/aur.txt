@@ -4,6 +4,7 @@ insync
 neofetch
 spotify
 sublime-text-4
+ttf-apple-emoji
 yay-bin
 yay-bin-debug
 zoom

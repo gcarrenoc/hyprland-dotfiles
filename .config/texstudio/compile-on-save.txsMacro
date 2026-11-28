@@ -3,12 +3,13 @@
     "name": "Compile on save",
     "tag": [
         "%SCRIPT",
-        "// Runs after every save (Ctrl+S, File > Save, Save All): compile with the default compiler.",
-        "// The built-in PDF viewer refreshes by itself. Remove the macro to stop it.",
-        "app.getManagedAction(\"main/tools/compile\").trigger();"
+        "// Runs after every save (Ctrl+S, File > Save, Save All): Build & View (F5) = compile, then show the PDF",
+        "// in the built-in viewer at the place you're editing (SyncTeX), with that line briefly marked.",
+        "// Remove the macro to stop it.",
+        "app.getManagedAction(\"main/tools/quickbuild\").trigger();"
     ],
     "description": [
-        "Ctrl+S saves and then compiles the PDF (trigger: ?save-file)"
+        "Ctrl+S saves, compiles and jumps the PDF to the text you were editing (trigger: ?save-file)"
     ],
     "abbrev": "",
     "trigger": "?save-file",

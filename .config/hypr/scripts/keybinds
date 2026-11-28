@@ -37,7 +37,7 @@ for line in README.read_text(encoding="utf-8").splitlines():
             if keys.lower() != "keys" and "Super + I" not in keys:
                 groups.setdefault(section, []).append((keys, short(action)))
 
-width = max(len(k) for rows in groups.values() for k, _ in rows) + 3
+width = min(max(len(k) for rows in groups.values() for k, _ in rows), 32) + 3   # a long entry can't push the rest off
 lines = []
 for section, rows in groups.items():
     name = section.split("  ·")[0]
