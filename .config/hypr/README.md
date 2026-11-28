@@ -153,7 +153,7 @@ App indicators (1Password, Insync, ZapZap…) are hidden behind the **‹** arro
 - **Empty workspaces disappear:** as soon as you're not on an empty workspace it's removed and the ones after it shift down (like GNOME). The one you're on stays even when empty, so you can open something there.
 - **Idle:** screen dims (to half of what it is, never brighter) at 4.5 min, locks at 5 min, turns off at 5.5 min, suspends at 15 min **on battery only**: on the charger it keeps working
  . Videos and `caffeinate` prevent it.
-- **Lid / suspend:** the screen is locked before sleeping.
+- **Lid / suspend:** music and videos are paused and the screen is locked before sleeping (they stay paused when you wake up).
 - **Touchpad:** tap = click. **Right click = two fingers** (tap or press with two fingers); a one-finger press is a left click anywhere on the pad, including the bottom-right corner. Three-finger tap = middle click. Scrolling is natural (content follows your fingers).
 - **Workspaces are a row** (like GNOME / macOS Spaces): workspaces 1 … N (up to 10) always exist, **empty ones disappear** once you leave them, there are never gaps, and N is remembered across logins. Add one with **+** or by going past the end. Keys, Super+scroll, the 4-finger swipe and the bar all follow the same rule. Logic: `~/.config/hypr/workspaces.lua`. With several screens each workspace stays on its screen and nothing is renumbered.
 - **Night light:** on at sunset, off at sunrise (timer `nightlight-auto.timer`, checks every 5 min). Location for the sun times: `LAT/LON` in `~/.config/hypr/scripts/suntimes`.
