@@ -64,7 +64,7 @@ src = LINK.resolve()
 if not src.is_file():
     sys.exit("theme: no wallpaper found")
 
-key = hashlib.sha1(f"{src}:{src.stat().st_mtime_ns}:v4".encode()).hexdigest()
+key = hashlib.sha1(f"{src}:{src.stat().st_mtime_ns}:v5".encode()).hexdigest()
 if "--force" not in sys.argv and "--show" not in sys.argv and ALACRITTY.exists() and TMUX.exists() \
         and all(p.exists() for p in OUT.values()) and CACHE.exists() and CACHE.read_text() == key:
     sys.exit(0)
@@ -313,6 +313,9 @@ def readable(fg, bg, minimum):
 
 for name, need in (("text", 7), ("light", 7), ("steel", 4.5), ("muted", 4.5), ("accent", 4.5), ("alert", 4.5)):
     D[name] = readable(D[name], D["pill"], need)          # on the bar's pills
+# "selected" = the colour of buttons, selections, toggles and sliders: the accent (like macOS), dark enough
+# for white text on it, and as a text colour (Spotlight's search icon, links) readable on the light menus
+L["sel"] = readable(oklch_hex(0.62, AC, HA), "#ffffff", 4.5)
 for name, need in (("fg", 7), ("hint", 4.5), ("sel", 4.5), ("alert", 4.5)):
     L[name] = readable(L[name], L["alt"], need)            # on the light menus, panels and notifications
 
