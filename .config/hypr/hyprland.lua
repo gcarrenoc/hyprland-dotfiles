@@ -150,6 +150,7 @@ hl.config({
         touchpad = {
             natural_scroll = true,
             tap_to_click   = true,
+            clickfinger_behavior = true,   -- right click = two fingers (click or tap); one finger anywhere = left click
         },
     },
 })
