@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Outlook
+GenericName=Email
+Comment=Outlook Web (University account) in its own window — scheduled send works with the laptop off
+Exec=google-chrome-stable --profile-directory=Default --app=https://outlook.cloud.microsoft/mail/
+Icon=outlook-web
+StartupWMClass=chrome-outlook.cloud.microsoft__mail_-Default
+Categories=Network;Email;
+Keywords=mail;correo;microsoft;usm;
+StartupNotify=true

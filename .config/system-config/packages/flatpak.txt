@@ -1,4 +1,3 @@
 com.rtosta.zapzap
 com.stremio.Stremio
-eu.betterbird.Betterbird
 it.mijorus.smile
