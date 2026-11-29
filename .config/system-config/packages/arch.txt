@@ -92,6 +92,7 @@ nautilus
 network-manager-applet
 networkmanager
 ninja
+nnn
 noto-fonts
 noto-fonts-emoji
 nwg-look

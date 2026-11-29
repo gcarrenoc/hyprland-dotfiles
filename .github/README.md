@@ -27,6 +27,7 @@ git clone https://github.com/gcarrenoc/hyprland-dotfiles.git ~/hyprland-dotfiles
 | claude-code | `cnew` / `cpick` / `cpurge` for Claude Code conversations |
 | claude-desktop | Claude Desktop from Anthropic's signed repository, updated silently |
 | vscode | VS Code from Microsoft's signed repository, updated silently |
+| pandoc | pandoc (document converter) from its official releases, updated silently |
 | jupyter | JupyterLab as a desktop app with a tray icon (needs Anaconda) |
 | ticktick | TickTick launcher (you install the app) |
 | login-screen | SDDM theme that matches the lock screen |

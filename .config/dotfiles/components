@@ -49,6 +49,13 @@ packages = gnupg libarchive pacman-contrib
 timers = vscode-update
 notes = First install: run  vscode-update
 
+[pandoc]
+about = pandoc (document converter) from its official releases, kept up to date silently (checksum-verified, no password)
+files = .local/bin/pandoc-update .config/systemd/user/pandoc-update.service .config/systemd/user/pandoc-update.timer
+packages = python
+timers = pandoc-update
+notes = First install: run  pandoc-update
+
 [jupyter]
 about = JupyterLab as a desktop app with a tray icon; fonts at 20 px, opens with tabs
 files = .local/bin/jupyter-app .local/bin/jupyter-tray .local/share/applications/jupyterlab.desktop .local/share/applications/jupyter-notebook.desktop .config/systemd/user/jupyterlab.service .config/systemd/user/jupyterlab-tray.service .jupyter/lab/user-settings
