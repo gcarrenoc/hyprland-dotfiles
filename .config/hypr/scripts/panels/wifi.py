@@ -2,11 +2,17 @@
 
   Wi-Fi on / off · the network in use (click: address, speed, Disconnect, Forget)
   Known networks  click to connect · Other networks  click, type the password
+  (university-style networks such as eduroam, USM or DI-Alumnos: user name + password)
+  Other network…  a hidden network: its name, security, password (or user name + password)
+  Login pages (hotels, airports…): opened by themselves when a network needs one, like macOS, with a
+  notification to open it again; "Log in to this network…" at the top while it's waiting
   Cable and VPN when there are any · Network settings… (nm-connection-editor)
 
 Uses NetworkManager's own library, so a password never appears on a command line; NetworkManager
-stores it (readable by root only). Networks with a user name (eduroam, WPA-Enterprise) that
-aren't saved yet open the full settings. Scans only while open.
+stores it (readable by root only). Networks with a user name (WPA-Enterprise: eduroam, USM, DI-Alumnos)
+are set up here too, the way universities set them up: PEAP with MSCHAPv2, TLS 1.2 (many login servers
+stall on TLS 1.3), the server's certificate not checked (what USM's own guides say; DI's server uses a
+private certificate authority, which has expired, so its dates are not checked either). "Advanced…" opens the full settings for anything else. Scans only while open.
 """
 import subprocess, time
 import gi
@@ -16,7 +22,9 @@ from gi.repository import NM
 
 KM = NM.__getattr__("80211ApSecurityFlags")
 AP_PRIVACY = NM.__getattr__("80211ApFlags").PRIVACY
-PORTAL = "http://nmcheck.gnome.org/"
+PORTAL = "http://nmcheck.gnome.org/"                         # plain http: a login page intercepts it
+OTHER = "\x00other"                                           # self.asking while the "Other network…" form is open
+KINDS = [("psk", "Password (WPA / WPA2 / WPA3)"), ("802.1x", "User name + password (university, company)"), ("open", "None")]
 
 
 def signal_glyph(strength):
@@ -41,7 +49,7 @@ def band(freq):
     return "2.4 GHz" if freq < 3000 else "5 GHz" if freq < 5925 else "6 GHz"
 
 
-def new_profile(ssid, name, sec, password):
+def new_profile(ssid, name, sec, password, user=None):
     """A NetworkManager profile for a network that isn't saved yet."""
     con = NM.SimpleConnection.new()
     s = NM.SettingConnection.new()
@@ -58,6 +66,20 @@ def new_profile(ssid, name, sec, password):
         if password:
             k.set_property(NM.SETTING_WIRELESS_SECURITY_PSK, password)
         con.add_setting(k)
+    elif sec == "802.1x":                                        # user name + password (PEAP / MSCHAPv2)
+        k = NM.SettingWirelessSecurity.new()
+        k.set_property(NM.SETTING_WIRELESS_SECURITY_KEY_MGMT, "wpa-eap")
+        con.add_setting(k)
+        x = NM.Setting8021x.new()
+        x.set_property(NM.SETTING_802_1X_EAP, ["peap"])
+        x.set_property(NM.SETTING_802_1X_PHASE2_AUTH, "mschapv2")
+        x.set_property(NM.SETTING_802_1X_IDENTITY, user or "")
+        x.set_property(NM.SETTING_802_1X_PASSWORD, password or "")
+        # TLS 1.2 (some login servers stall on 1.3); certificate dates not checked: the server isn't verified
+        # anyway (USM's guides), and DI-Alumnos's own certificate authority has expired, which would refuse it
+        x.set_property(NM.SETTING_802_1X_PHASE1_AUTH_FLAGS, int(NM.Setting8021xAuthFlags.TLS_1_3_DISABLE)
+                       | int(NM.Setting8021xAuthFlags.TLS_DISABLE_TIME_CHECKS))
+        con.add_setting(x)
     for ip in (NM.SettingIP4Config.new(), NM.SettingIP6Config.new()):
         ip.set_property(NM.SETTING_IP_CONFIG_METHOD, "auto")
         con.add_setting(ip)
@@ -74,6 +96,9 @@ class WifiPanel(DropPanel):
         self.error = None             # (ssid, message)
         self.confirm = None           # SSID waiting for a second click on Forget
         self.shape, self.timer, self.ticks, self.hooked = None, 0, 0, None
+        self.other_kind = 0                                     # "Other network…": index in KINDS
+        self.portal_seen = None                                 # the connection whose login page we opened
+        self.nm.connect("notify::connectivity", self.connectivity_changed)
 
     # ----- open / close
     def open(self):
@@ -170,7 +195,7 @@ class WifiPanel(DropPanel):
             self.details = not self.details
         elif n["saved"]:
             self.join(n, n["saved"][0])
-        elif n["sec"] in ("802.1x", "wep"):                      # needs more than a password
+        elif n["sec"] == "wep":                                  # old and rare: the full settings
             self.settings("--create", "--type=802-11-wireless")
             return
         elif n["sec"] in ("open", "owe"):
@@ -179,12 +204,14 @@ class WifiPanel(DropPanel):
             self.asking = None if self.asking == n["ssid"] else n["ssid"]
         self.build(force=True)
 
-    def join(self, n, profile, password=None):
+    def join(self, n, profile, password=None, user=None):
         dev, ap = self.wifi(), n["ap"]
-        job = self.joining = {"ssid": n["ssid"], "name": n["name"], "new": None, "ac": None, "done": False}
+        job = self.joining = {"ssid": n["ssid"], "name": n["name"], "new": None, "ac": None, "done": False, "sec": n["sec"]}
         self.asking = None
         if self.hooked:
-            self.hooked[0].disconnect(self.hooked[1])
+            # handler_disconnect, not .disconnect(): on an NM.Device that name means "disconnect from the
+            # network" (it shadows GObject's), which crashed every click after the first one in a session
+            self.hooked[0].handler_disconnect(self.hooked[1])
         self.hooked = (dev, dev.connect("state-changed", self.state_changed, job))
         def started(client, result, _=None):
             try:
@@ -200,9 +227,33 @@ class WifiPanel(DropPanel):
         if profile:
             self.nm.activate_connection_async(profile, dev, ap.get_path(), None, started)
         else:
-            self.nm.add_and_activate_connection_async(new_profile(n["ssid"], n["name"], n["sec"], password),
+            self.nm.add_and_activate_connection_async(new_profile(n["ssid"], n["name"], n["sec"], password, user),
                                                       dev, ap.get_path(), None, started)
         GLib.timeout_add_seconds(45, lambda: self.failed(job, "It took too long") and False)
+        self.build(force=True)
+
+    def join_hidden(self, ssid, sec, password=None, user=None):
+        """Other network…: a hidden network, saved as hidden so it's found again next time."""
+        dev = self.wifi()
+        if not dev:
+            return
+        con = new_profile(ssid.encode(), ssid, sec, password, user)
+        con.get_setting_wireless().set_property(NM.SETTING_WIRELESS_HIDDEN, True)
+        job = self.joining = {"ssid": ssid, "name": ssid, "new": None, "ac": None, "done": False, "sec": sec, "hidden": True}
+        self.asking = None
+        if self.hooked:
+            self.hooked[0].handler_disconnect(self.hooked[1])
+        self.hooked = (dev, dev.connect("state-changed", self.state_changed, job))
+        def started(client, result, _=None):
+            try:
+                job["ac"] = client.add_and_activate_connection_finish(result)
+                job["new"] = job["ac"].get_connection()
+            except GLib.Error as e:
+                self.failed(job, e.message)
+                return
+            self.watch_active(job)
+        self.nm.add_and_activate_connection_async(con, dev, None, None, started)
+        GLib.timeout_add_seconds(45, lambda: self.failed(job, "Couldn't join it (check the name and password)") and False)
         self.build(force=True)
 
     def watch_active(self, job):
@@ -225,7 +276,7 @@ class WifiPanel(DropPanel):
         if job["done"] or new != int(NM.DeviceState.NEED_AUTH) or reason == int(NM.DeviceStateReason.NONE):
             return
         if job["new"] is not None:
-            self.failed(job, "Wrong password")
+            self.failed(job, "Wrong password" if job.get("sec") != "802.1x" else "Wrong user name or password")
         else:                                                   # saved: nm-applet asks for the new password
             job["done"] = True
             if self.joining is job:
@@ -241,8 +292,8 @@ class WifiPanel(DropPanel):
         if self.joining is job:
             self.joining = None
             self.error = (job["ssid"], message)
-            if job["new"] is not None and message == "Wrong password":
-                self.asking = job["ssid"]
+            if job["new"] is not None and message.startswith("Wrong"):
+                self.asking = OTHER if job.get("hidden") else job["ssid"]
         if self.get_visible():
             self.build(force=True)
 
@@ -277,6 +328,28 @@ class WifiPanel(DropPanel):
     def portal(self):
         self.dismiss()
         launch("xdg-open", PORTAL)
+
+    def connectivity_changed(self, *_):
+        """A network that needs a login page: open it by itself once per connection (like macOS) and say so."""
+        if self.nm.get_connectivity() != NM.ConnectivityState.PORTAL:
+            return
+        ac = self.nm.get_primary_connection()
+        key = ac.get_uuid() + ac.get_path() if ac else "?"
+        if key == self.portal_seen:
+            return
+        self.portal_seen = key
+        name = ac.get_id() if ac else "this network"
+        launch("xdg-open", PORTAL)
+        def ask():
+            r = subprocess.run(["notify-send", "-a", "Wi-Fi", "-i", "network-wireless", "-A", "default=Open the login page",
+                                "--wait", f"{name} needs you to log in", "The login page opened in your browser. Closed it? Click here."],
+                               capture_output=True, text=True)
+            if r.stdout.strip() == "default":
+                launch("xdg-open", PORTAL)
+        import threading
+        threading.Thread(target=ask, daemon=True).start()
+        if self.get_visible():
+            self.build(force=True)
 
     # ----- contents
     def build(self, force=False):
@@ -342,7 +415,7 @@ class WifiPanel(DropPanel):
             self.panel.append(text("Looking for networks…", "note"))
         elif not dev:
             self.panel.append(text("No Wi-Fi adapter found", "note"))
-        if self.error and self.error[0] not in [n["ssid"] for n in nets]:
+        if self.error and self.error[0] != OTHER and self.error[0] not in [n["ssid"] for n in nets]:
             self.panel.append(text(self.error[1], "error"))
 
         if vpns:
@@ -354,10 +427,60 @@ class WifiPanel(DropPanel):
                     row.append(fa("check"))
                 card.append(button(row, "Disconnect" if ac else "Connect", lambda c=c, ac=ac: self.set_vpn(c, ac),
                                    "row", *(["on"] if ac else [])))
+        if on and dev:
+            self.other_network()
         row = box(False, 8)
         row.append(fa("sliders")); row.append(text("Network settings…"))
         self.panel.append(button(row, "Saved networks, VPN, hidden networks…", self.settings, "row"))
         return True
+
+    def other_network(self):
+        """'Other network…': join a hidden network by its name."""
+        if self.asking != OTHER:
+            row = box(False, 8)
+            row.append(fa("plus")); row.append(text("Other network…"))
+            def show():
+                self.asking, self.error = OTHER, None
+                self.build(force=True)
+            self.panel.append(button(row, "A network that doesn't show its name (hidden)", show, "row"))
+            return
+        card = box(spacing=6, css_classes=["card"])
+        card.append(text("Join a hidden network", "title"))
+        name = Gtk.Entry(hexpand=True, placeholder_text="Network name")
+        kind = Gtk.DropDown.new_from_strings([k[1] for k in KINDS])
+        kind.set_selected(self.other_kind)
+        user = Gtk.Entry(hexpand=True, placeholder_text="User name")
+        pw = Gtk.PasswordEntry(show_peek_icon=True, hexpand=True, placeholder_text="Password")
+        def fields(*_):
+            sec = KINDS[kind.get_selected()][0]
+            user.set_visible(sec == "802.1x"); pw.set_visible(sec != "open")
+        kind.connect("notify::selected", fields)
+        def go(*_):
+            self.other_kind = kind.get_selected()
+            sec, ssid = KINDS[self.other_kind][0], name.get_text().strip()
+            problem = ("Type the network's name" if not ssid else
+                       "Type your user name" if sec == "802.1x" and not user.get_text().strip() else
+                       "The password has at least 8 characters" if sec == "psk" and not NM.utils_wpa_psk_valid(pw.get_text()) else
+                       "Type the password" if sec == "802.1x" and not pw.get_text() else None)
+            if problem:
+                self.error = (OTHER, problem)
+                self.build(force=True)
+                return
+            self.error = None
+            self.join_hidden(ssid, sec, pw.get_text() or None, user.get_text().strip() or None)
+        for e in (name, user, pw):
+            e.connect("activate", go)
+        line = box(False, 6)
+        line.append(button(Gtk.Label(label="Cancel"), "Close this form", lambda: (setattr(self, "asking", None), self.build(force=True)), "action"))
+        line.append(button(Gtk.Label(label="Join"), "Connect", go, "action"))
+        for w in (name, kind, user, pw):
+            card.append(w)
+        if self.error and self.error[0] == OTHER:
+            card.append(text(self.error[1], "error"))
+        card.append(line)
+        fields()
+        self.panel.append(card)
+        GLib.idle_add(lambda: name.grab_focus() and False)
 
     @staticmethod
     def address(dev):
@@ -382,22 +505,35 @@ class WifiPanel(DropPanel):
         if self.error and self.error[0] == n["ssid"]:
             card.append(text(self.error[1], "error"))
         if self.asking == n["ssid"]:
+            enterprise = n["sec"] == "802.1x"
+            user = Gtk.Entry(hexpand=True, placeholder_text="User name (as for your university account)") if enterprise else None
             line = box(False, 6)
             entry = Gtk.PasswordEntry(show_peek_icon=True, hexpand=True, placeholder_text="Password")
             def go(*_):
-                pw = entry.get_text()
-                if n["sec"] == "psk" and not NM.utils_wpa_psk_valid(pw) or not pw:
+                pw, name = entry.get_text(), (user.get_text().strip() if user else None)
+                if enterprise and not name:
+                    user.add_css_class("bad")
+                    self.error = (n["ssid"], "This network needs your user name and password")
+                    self.build(force=True)
+                    return
+                if not pw or (n["sec"] == "psk" and not NM.utils_wpa_psk_valid(pw)):
                     entry.add_css_class("bad")
-                    self.error = (n["ssid"], "The password has at least 8 characters")
+                    self.error = (n["ssid"], "The password has at least 8 characters" if n["sec"] == "psk" else "Type the password")
                     self.build(force=True)
                     return
                 self.error = None
-                self.join(n, None, pw)
+                self.join(n, None, pw, name)
             entry.connect("activate", go)
+            if user:
+                user.connect("activate", lambda *_: entry.grab_focus())
+                card.append(user)
             line.append(entry)
             line.append(button(Gtk.Label(label="Join"), "Connect", go, "action"))
             card.append(line)
-            GLib.idle_add(lambda: entry.grab_focus() and False)
+            if enterprise:
+                card.append(button(Gtk.Label(label="Advanced…", css_classes=["note"]), "Other sign-in methods (certificates, TTLS…)",
+                                   lambda: self.settings("--create", "--type=802-11-wireless"), "action"))
+            GLib.idle_add(lambda: (user or entry).grab_focus() and False)
         if n["inuse"] and self.details:
             dev = self.wifi()
             speed = dev.get_bitrate() // 1000

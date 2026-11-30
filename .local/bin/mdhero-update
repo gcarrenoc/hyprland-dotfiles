@@ -1,0 +1,119 @@
+#!/usr/bin/env python3
+"""mdhero-update — install / update MDHero (Markdown viewer) from its official releases, no password.
+
+  mdhero-update           get the newest release if it's newer, verified, into ~/.local/opt/mdhero
+  mdhero-update --check   only say whether a newer one exists
+
+Source: github.com/vaibhav-kakde-in/mdhero (mdhero.app). Uses the .deb build (an 8 MB program that draws
+with Arch's own WebKitGTK, webkit2gtk-4.1, updated by pacman) unpacked into the home folder; the download
+is checked against the SHA-256 GitHub publishes for it. ~/.local/opt/mdhero/<version>, `current` points at
+the one in use; the previous version is kept. Runs daily and after login (mdhero-update.timer).
+Exit 75 = try again later (offline), 1 = notified.
+"""
+import hashlib, json, re, shutil, subprocess, sys, tempfile, urllib.request
+from pathlib import Path
+
+HOME = Path.home()
+OPT = HOME / ".local/opt/mdhero"
+LINK = HOME / ".local/bin/mdhero"
+SHARE = HOME / ".local/share"
+API = "https://api.github.com/repos/vaibhav-kakde-in/mdhero/releases/latest"
+ASSET = re.compile(r"^MDHero_([0-9][0-9.]*)_amd64\.deb$")
+DESKTOP = """[Desktop Entry]
+Type=Application
+Name=MDHero
+GenericName=Markdown Viewer
+Comment=Read and lightly edit Markdown files
+Exec={exe} %F
+Icon=mdhero
+StartupWMClass=mdhero
+Categories=Office;Viewer;TextTools;
+MimeType=text/markdown;text/x-markdown;
+Keywords=markdown;md;readme;
+Terminal=false
+"""
+
+
+def notify(title, body):
+    subprocess.run(["notify-send", "-a", "MDHero", title, body], capture_output=True)
+
+
+def get(url, timeout=60):
+    req = urllib.request.Request(url, headers={"User-Agent": "mdhero-update", "Accept": "application/vnd.github+json"})
+    return urllib.request.urlopen(req, timeout=timeout)
+
+
+def key(v):
+    return tuple(int(x) for x in v.split("."))
+
+
+def main():
+    cur = OPT / "current"
+    have = cur.resolve().name if cur.is_symlink() else None
+    try:
+        rel = json.load(get(API))
+    except OSError as e:
+        print(f"mdhero-update: offline? {e}", file=sys.stderr)
+        return 75
+    asset = next((a for a in rel.get("assets", []) if ASSET.match(a["name"])), None)
+    if not asset or not str(asset.get("digest", "")).startswith("sha256:"):
+        notify("MDHero update", "The latest release has no .deb with a checksum; not updating.")
+        return 1
+    version, want = ASSET.match(asset["name"])[1], asset["digest"].split(":", 1)[1]
+    if have and key(have) >= key(version):
+        print(f"MDHero {have} is up to date")
+        return 0
+    if "--check" in sys.argv:
+        print(f"MDHero {version} is available (installed: {have or 'none'})")
+        return 0
+
+    OPT.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=OPT) as tmp:
+        deb, h = Path(tmp) / asset["name"], hashlib.sha256()
+        try:
+            with get(asset["browser_download_url"], timeout=600) as r, open(deb, "wb") as f:
+                while chunk := r.read(1 << 20):
+                    h.update(chunk)
+                    f.write(chunk)
+        except OSError as e:
+            print(f"mdhero-update: download failed: {e}", file=sys.stderr)
+            return 75
+        if h.hexdigest() != want:
+            notify("MDHero update", "The download didn't match its published checksum; not installed.")
+            return 1
+        out = Path(tmp) / "x"
+        out.mkdir()
+        data = subprocess.run(["bsdtar", "-xOf", str(deb), "data.tar*"], capture_output=True).stdout
+        subprocess.run(["bsdtar", "-xf", "-", "-C", str(out), "--no-same-owner", "usr"], input=data, check=False)
+        if not (out / "usr/bin/mdhero").is_file():
+            notify("MDHero update", "Unexpected package layout; not installed.")
+            return 1
+        dest = OPT / version
+        shutil.rmtree(dest, ignore_errors=True)
+        (out / "usr").rename(dest)
+
+    new = OPT / "current.new"
+    new.unlink(missing_ok=True)
+    new.symlink_to(version)
+    new.replace(cur)                                         # atomic switch; an open window keeps running
+    if not LINK.is_symlink():
+        LINK.unlink(missing_ok=True)
+        LINK.symlink_to(cur / "bin/mdhero")
+    for png in (cur / "share/icons").rglob("*.png"):         # icons + launcher in the home folder
+        target = SHARE / "icons" / png.relative_to(cur / "share/icons")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(png, target)
+    (SHARE / "applications").mkdir(parents=True, exist_ok=True)
+    (SHARE / "applications/MDHero.desktop").write_text(DESKTOP.format(exe=LINK))
+    for cmd in (["update-desktop-database", "-q", str(SHARE / "applications")],
+                ["gtk-update-icon-cache", "-q", "-t", "-f", str(SHARE / "icons/hicolor")]):
+        subprocess.run(cmd, capture_output=True)
+    for old in OPT.iterdir():                                # keep the new one and the previous one
+        if old.is_dir() and not old.is_symlink() and old.name not in (version, have):
+            shutil.rmtree(old, ignore_errors=True)
+    print(f"MDHero {version} installed" + (f" (was {have})" if have else ""))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

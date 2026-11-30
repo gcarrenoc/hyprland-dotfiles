@@ -27,6 +27,7 @@
       "class<firefox>": "<span alpha='85%'> <span font_family='Font Awesome 7 Brands' size='13087'></span></span>",
       "class<Alacritty|fly-term|kitty>": "<span alpha='85%'> <span font_family='Font Awesome 7 Free Solid' size='13087'></span></span>",
       "class<obsidian|md.obsidian.Obsidian>": "<span alpha='85%'> <span font_family='Font Awesome 7 Brands' size='13087'></span></span>",
+      "class<mdhero>": "<span alpha='85%'> <span font_family='Font Awesome 7 Brands' size='13087'></span></span>",
       "class<texstudio>": "<span alpha='85%'> <span font_family='Font Awesome 7 Brands' size='13087'></span></span>",
       "class<com.microsoft.VSCode|code>": "<span alpha='85%'> <span font_family='PaperMono Nerd Font' size='15920' rise='-744' letter_spacing='3088' weight='normal'></span></span>",
       "class<org.gnome.Nautilus>": "<span alpha='85%'> <span font_family='Font Awesome 7 Free Solid' size='13087' rise='-409'></span></span>",

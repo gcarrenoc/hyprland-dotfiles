@@ -104,6 +104,7 @@ pacman-contrib
 papers
 papirus-icon-theme
 pavucontrol
+perl-file-mimeinfo
 pipewire
 pipewire-alsa
 pipewire-jack
@@ -172,6 +173,7 @@ vpl-gpu-rt
 vulkan-intel
 vulkan-tools
 waybar
+webkit2gtk-4.1
 wf-recorder
 wget
 wireplumber

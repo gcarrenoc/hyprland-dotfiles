@@ -41,5 +41,7 @@ image/svg+xml-compressed=org.gnome.Loupe.desktop
 image/avif=org.gnome.Loupe.desktop
 image/heic=org.gnome.Loupe.desktop
 image/jxl=org.gnome.Loupe.desktop
+text/markdown=MDHero.desktop
+text/x-markdown=MDHero.desktop
 
 [Added Associations]
