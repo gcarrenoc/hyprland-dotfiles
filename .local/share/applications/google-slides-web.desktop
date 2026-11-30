@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Google Slides
+GenericName=Presentation
+Comment=Google Slides (University account) in its own window
+Exec=google-chrome-stable --profile-directory=Default --app=https://docs.google.com/presentation/
+Icon=google-slides-web
+StartupWMClass=chrome-docs.google.com__presentation_-Default
+Categories=Office;Presentation;
+Keywords=presentación;diapositivas;powerpoint;usm;
+StartupNotify=true

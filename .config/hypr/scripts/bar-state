@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # bar-state — small icons on the bar only while something isn't as usual (nothing otherwise):
-#   recording (red dot: click it to stop) · do not disturb · keep awake (caffeinate) · power saver / performance
+#   recording (red dot + elapsed time: click it to stop) · do not disturb · keep awake (caffeinate) · power saver / performance
 # Waybar runs it and reads one JSON line per change. It sleeps until something happens:
 # swaync and power-profiles-daemon tell it, caffeinate writes to the pipe $XDG_RUNTIME_DIR/bar-state.
 set -u
@@ -13,7 +13,12 @@ gdbus monitor --system --dest net.hadess.PowerProfiles 2>/dev/null | while read 
 
 show() {
   local text="" tip=()
-  if pgrep -x wf-recorder >/dev/null; then text+="REC "; tip+=("Recording the screen · click to stop"); fi
+  local rec elapsed=""
+  if rec=$(pgrep -x wf-recorder | head -1) && [[ -n $rec ]]; then
+    local s; s=$(ps -o etimes= -p "$rec" | tr -d ' '); s=${s:-0}
+    elapsed=$(printf '%d:%02d' $((s / 60)) $((s % 60)))
+    text+="REC "; tip+=("Recording the screen · $elapsed · click to stop")
+  fi
   if [[ $(swaync-client -D -sw 2>/dev/null) == true ]]; then text+="DND "; tip+=("Do not disturb is on"); fi
   if systemctl --user is-active -q caffeinate.service; then text+="AWAKE "; tip+=("$("$HOME/.local/bin/caffeinate" status 2>/dev/null)"); fi
   case $(powerprofilesctl get 2>/dev/null) in
@@ -23,14 +28,19 @@ show() {
   text=${text% }
   text=${text//DND/$'\uf1f6'}; text=${text//AWAKE/$'\uf7b6'}; text=${text//SAVER/$'\uf06c'}; text=${text//PERF/$'\uf135'}
   red=$(sed -n 's/^@define-color alert *\(#[0-9a-fA-F]\{6\}\);.*/\1/p' ~/.config/waybar/colors.css)
-  text=${text//REC/<span color=\'${red:-#f47b85}\'>$'\uf111'</span>}
+  text=${text//REC/<span color=\'${red:-#f47b85}\'>$'\uf111'</span><span font_family=\'PaperMono Nerd Font\' size=\'13824\'> $elapsed</span>}
   local tips; tips=$(printf '%s\n' "${tip[@]:-}" | sed 's/["\\]//g' | paste -sd'|' | sed 's/|/\\n/g')
   [[ -n $text ]] && text="<span font_family='Font Awesome 7 Free Solid' size='13087'>$text</span>"$'\u200b'
   printf '{"text":"%s","tooltip":"%s"}\n' "$text" "$tips"
 }
 
 show
-while read -r _ <&3; do
+while true; do
+  if pgrep -x wf-recorder >/dev/null; then
+    read -r -t 1 _ <&3                                        # recording: tick every second for the timer
+  else
+    read -r _ <&3 || continue
+  fi
   while read -r -t 0.15 _ <&3; do :; done                    # several changes at once: one update
   show
 done

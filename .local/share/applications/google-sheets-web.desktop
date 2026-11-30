@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Google Sheets
+GenericName=Spreadsheet
+Comment=Google Sheets (University account) in its own window
+Exec=google-chrome-stable --profile-directory=Default --app=https://docs.google.com/spreadsheets/
+Icon=google-sheets-web
+StartupWMClass=chrome-docs.google.com__spreadsheets_-Default
+Categories=Office;Spreadsheet;
+Keywords=hoja de cálculo;planilla;excel;usm;
+StartupNotify=true

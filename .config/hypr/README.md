@@ -66,7 +66,7 @@ Hyprland 0.57. This is the only desktop now (GNOME was removed); the login scree
 
 | Keys | Action |
 |---|---|
-| `Print` | **Screenshot tool** (like GNOME): the screen freezes; choose **Selection** (drag; move or resize it; remembered), **Screen** or **Window** (click one; saved with its rounded corners), **photo or video**, pointer on/off; the round button, Enter or Space captures, Esc closes. Keys inside: S · C · W · V (video) · P (pointer). No coloured window borders in the pictures. Recording: red dot on the bar, click it or press Print to stop (`~/Videos/Screencasts`) |
+| `Print` | **Screenshot tool** (like GNOME): the screen freezes; choose **Selection** (drag; move or resize it; remembered), **Screen** or **Window** (click one; saved with its rounded corners), **photo or video**, pointer on/off; the round button, Enter or Space captures, **Ctrl + C** copies only (no file), Esc closes. Keys inside: S · C · W · V (video) · P (pointer) · **arrows** move the selection 1 px (Shift: 10 px), **Alt + arrows** resize it. Video: **sound** buttons for the computer's sound and/or the microphone (both are mixed); hardware-encoded (light on battery). No coloured window borders in the pictures. Recording: red dot **with the elapsed time** on the bar, click it or press Print to stop (`~/Videos/Screencasts`) |
 | `Shift + Print` | Whole screen at once (saved and copied) |
 | `Alt + Print` | The active window at once, with its rounded corners |
 | `Super + Shift + A` | Select an area → annotate / save in Swappy (`Esc` cancels) |

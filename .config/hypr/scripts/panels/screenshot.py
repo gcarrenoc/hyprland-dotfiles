@@ -6,8 +6,13 @@
   Photo / video switch: a screenshot, or a screen recording (stop it with the red dot on the bar,
   or Print again)
   Pointer     include the mouse pointer (screenshots)
+  Sound       recordings: the computer's sound and / or the microphone (both = mixed)
 
-  Enter / Space capture · Esc close · S selection · C screen · W window · V video · P pointer
+  Enter / Space capture · Ctrl+C copy only (no file) · Esc close
+  S selection · C screen · W window · V video · P pointer
+  Arrows move the selection 1 px (Shift: 10 px) · Alt+arrows resize it
+
+Recordings use the Intel hardware video encoder (VAAPI; little CPU), or the processor if that fails.
 
 No coloured window borders in the pictures. Screenshots: ~/Pictures/Screenshots, also copied to the clipboard; the notification opens, edits
 (swappy) or shows it in Files. Recordings: ~/Videos/Screencasts (wf-recorder).
@@ -105,6 +110,7 @@ class ScreenshotOverlay(Gtk.ApplicationWindow):
         Layer.set_exclusive_zone(self, -1)                # over the bar too
         Layer.set_keyboard_mode(self, Layer.KeyboardMode.EXCLUSIVE)
         self.mode, self.video, self.pointer = "selection", False, False
+        self.sound = {"computer": False, "mic": False}            # recordings: what to hear
         self.sel, self.remembered = None, {}
         self.texture = self.frames = self.monitor = None
         self.windows, self.hover, self.chosen = [], None, None
@@ -131,6 +137,7 @@ class ScreenshotOverlay(Gtk.ApplicationWindow):
         move.connect("motion", self.moved)
         self.canvas.add_controller(move)
         keys = Gtk.EventControllerKey()
+        keys.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)   # before the toolbar's buttons (arrows, Space)
         keys.connect("key-pressed", self.key)
         self.add_controller(keys)
         self.connect("close-request", lambda w: w.dismiss() or True)
@@ -164,7 +171,19 @@ class ScreenshotOverlay(Gtk.ApplicationWindow):
                                        tooltip_text="Include the pointer (P)")
         self.cursor.connect("toggled", lambda b: self.set_pointer(b.get_active()))
         bar.append(self.cursor)
+        self.soundbox = box(False, 4, css_classes=["shotgroup"])
+        self.soundbtn = {}
+        for key, glyph, tip in (("computer", "\uf028", "Record the computer's sound"), ("mic", "\uf130", "Record the microphone")):
+            b = Gtk.ToggleButton(child=Gtk.Label(label=glyph, css_classes=["icon"]), css_classes=["shotmode"], tooltip_text=tip)
+            b.connect("toggled", lambda btn, k=key: self.set_sound(k, btn.get_active()))
+            self.soundbtn[key] = b
+            self.soundbox.append(b)
+        bar.append(self.soundbox)
         return bar
+
+    def set_sound(self, key, on):
+        self.sound[key] = on
+        self.soundbtn[key].set_css_classes(["shotmode", "on"] if on else ["shotmode"])
 
     def refresh(self):
         for k, b in self.modebtn.items():
@@ -173,6 +192,8 @@ class ScreenshotOverlay(Gtk.ApplicationWindow):
             (b.add_css_class if on else b.remove_css_class)("on")
         (self.shutter.add_css_class if self.video else self.shutter.remove_css_class)("video")
         self.cursor.set_sensitive(not self.video)
+        self.cursor.set_visible(not self.video)               # (the recorder decides about the pointer)
+        self.soundbox.set_visible(self.video)
         r = self.target()
         if r and self.mode != "screen":
             x, y, w, h = r
@@ -225,7 +246,7 @@ class ScreenshotOverlay(Gtk.ApplicationWindow):
         borders(False)                                        # no coloured window borders in the picture
         try:
             for cursor in (False, True):                      # freeze the screen first, before anything is shown
-                grabs.append(subprocess.run(["grim", "-l", "1", "-o", mon["name"], *(["-c"] if cursor else []), "-"],
+                grabs.append(subprocess.run(["grim", "-t", "ppm", "-o", mon["name"], *(["-c"] if cursor else []), "-"],
                                             capture_output=True).stdout)
         finally:
             borders(True)
@@ -233,7 +254,7 @@ class ScreenshotOverlay(Gtk.ApplicationWindow):
             if not png:
                 subprocess.Popen(["notify-send", "-a", "Screenshot", "Couldn't capture the screen"])
                 return
-            loader = GdkPixbuf.PixbufLoader.new_with_type("png"); loader.write(png); loader.close()
+            loader = GdkPixbuf.PixbufLoader.new_with_type("pnm"); loader.write(png); loader.close()   # raw: ~3× faster than PNG
             pix = loader.get_pixbuf()
             frames.append((pix, Gdk.Texture.new_for_pixbuf(pix)))
         self.monitor, self.frames = mon, frames
@@ -351,8 +372,31 @@ class ScreenshotOverlay(Gtk.ApplicationWindow):
         self.refresh()
 
     # ----- keys
-    def key(self, _c, val, _code, _mods):
+    def nudge(self, dx, dy, resize):
+        """Arrows: move the selection; Alt+arrows: resize it (right / down grow, left / up shrink)."""
+        if self.mode != "selection" or not self.sel:
+            return
+        W, H = self.logical()
+        x, y, w, h = self.sel
+        if resize:
+            w, h = min(max(MIN, w + dx), W - x), min(max(MIN, h + dy), H - y)
+        else:
+            x, y = min(max(0, x + dx), W - w), min(max(0, y + dy), H - h)
+        self.sel = (x, y, w, h)
+        self.refresh()
+
+    def key(self, _c, val, _code, mods):
         k = Gdk.keyval_to_lower(val)
+        ctrl, shift, alt = (bool(mods & m) for m in (Gdk.ModifierType.CONTROL_MASK, Gdk.ModifierType.SHIFT_MASK,
+                                                     Gdk.ModifierType.ALT_MASK))
+        if ctrl and k == Gdk.KEY_c:
+            self.capture(copy_only=True)
+            return True
+        arrows = {Gdk.KEY_Left: (-1, 0), Gdk.KEY_Right: (1, 0), Gdk.KEY_Up: (0, -1), Gdk.KEY_Down: (0, 1)}
+        if val in arrows:
+            step = 10 if shift else 1
+            self.nudge(arrows[val][0] * step, arrows[val][1] * step, alt)
+            return True
         actions = {Gdk.KEY_Escape: self.dismiss, Gdk.KEY_Return: self.capture, Gdk.KEY_KP_Enter: self.capture,
                    Gdk.KEY_space: self.capture, Gdk.KEY_s: lambda: self.set_mode("selection"),
                    Gdk.KEY_c: lambda: self.set_mode("screen"), Gdk.KEY_w: lambda: self.set_mode("window"),
@@ -364,18 +408,21 @@ class ScreenshotOverlay(Gtk.ApplicationWindow):
         return False
 
     # ----- capture
-    def capture(self):
+    def capture(self, copy_only=False):
         r = self.target()
         if not r or r[2] < 1 or r[3] < 1:
             return
         mon, mode, chosen = self.monitor, self.mode, (self.hover or self.chosen)
         stamp = time.strftime("%Y-%m-%d %H-%M-%S")
-        if self.video:
+        if self.video and not copy_only:
             self.dismiss()
             self.record(mon, r, mode, chosen, stamp)
             return
-        PICTURES.mkdir(parents=True, exist_ok=True)
-        path = PICTURES / f"Screenshot From {stamp}.png"
+        if copy_only:                                         # Ctrl+C: clipboard only, the file is temporary
+            path = Path(GLib.get_user_runtime_dir()) / "screenshot-clipboard.png"
+        else:
+            PICTURES.mkdir(parents=True, exist_ok=True)
+            path = PICTURES / f"Screenshot From {stamp}.png"
         pix = self.frames[1 if self.pointer else 0][0]
         self.dismiss()
         if mode == "window" and chosen and not self.pointer:  # the window on its own, even if covered
@@ -390,6 +437,12 @@ class ScreenshotOverlay(Gtk.ApplicationWindow):
         if mode == "window":                                  # its rounded corners, as on screen
             subprocess.run([str(Path(__file__).resolve().parent.parent / "round-corners"), str(path), str(mon["scale"])],
                            capture_output=True)
+        if copy_only:
+            with open(path, "rb") as fh:
+                subprocess.run(["wl-copy", "--type", "image/png"], stdin=fh)
+            path.unlink(missing_ok=True)
+            subprocess.Popen(["notify-send", "-a", "Screenshot", "-t", "2500", "Screenshot copied", "Only to the clipboard (no file saved)"])
+            return
         self.done(path, "Screenshot captured", "image/png")
 
     def record(self, mon, r, mode, chosen, stamp):
@@ -401,15 +454,57 @@ class ScreenshotOverlay(Gtk.ApplicationWindow):
             x, y, w, h = (chosen["box"] if mode == "window" and chosen else r)
             w, h = int(w) // 2 * 2, int(h) // 2 * 2           # the video encoder wants even sizes
             where = ["-g", f"{int(mon['x'] + x)},{int(mon['y'] + y)} {w}x{h}"]
+        sound, modules = self.audio_source()
+        hw = ["-c", "h264_vaapi", "-d", "/dev/dri/renderD128"] if Path("/dev/dri/renderD128").exists() else []
+
+        def start(enc):
+            return subprocess.Popen(["wf-recorder", *where, *enc, *sound, "-y", "-f", str(path)],
+                                    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
         def run():
-            proc = subprocess.Popen(["wf-recorder", *where, "-f", str(path)], stdin=subprocess.DEVNULL,
-                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            GLib.timeout_add(400, lambda: tell_bar() and False)
-            proc.wait()
+            try:
+                proc = start(hw)
+                try:                                          # hardware encoder refused: use the processor
+                    if hw and proc.wait(timeout=1.5) != 0:
+                        proc = start([])
+                except subprocess.TimeoutExpired:
+                    pass
+                GLib.timeout_add(400, lambda: tell_bar() and False)
+                proc.wait()
+            finally:
+                for m in reversed(modules):                   # the temporary sound mix, if any
+                    subprocess.run(["pactl", "unload-module", m], capture_output=True)
             tell_bar()
             if path.exists() and path.stat().st_size:
                 GLib.idle_add(lambda: self.done(path, "Screen recording saved", None) and False)
         threading.Thread(target=run, daemon=True).start()
+
+    def audio_source(self):
+        """wf-recorder's sound option for the chosen sources, and pactl modules to unload afterwards."""
+        try:
+            sink = subprocess.run(["pactl", "get-default-sink"], capture_output=True, text=True).stdout.strip()
+            mic = subprocess.run(["pactl", "get-default-source"], capture_output=True, text=True).stdout.strip()
+        except OSError:
+            return [], []
+        want = [s for s, on in ((f"{sink}.monitor", self.sound["computer"] and sink),
+                                (mic, self.sound["mic"] and mic)) if on]
+        if len(want) == 1:
+            return [f"--audio={want[0]}"], []
+        if len(want) < 2:
+            return [], []
+        # both: a temporary virtual device that the computer's sound and the microphone are both fed into
+        mods = []
+        def load(*args):
+            m = subprocess.run(["pactl", "load-module", *args], capture_output=True, text=True).stdout.strip()
+            if m.isdigit():
+                mods.append(m)
+            return m.isdigit()
+        if not load("module-null-sink", "sink_name=screen-recording-mix",
+                    "sink_properties=device.description=Screen-recording-mix"):
+            return [f"--audio={want[0]}"], mods
+        for source in want:
+            load("module-loopback", f"source={source}", "sink=screen-recording-mix", "latency_msec=20")
+        return ["--audio=screen-recording-mix.monitor"], mods
 
     def done(self, path, title, clip_type):
         if clip_type:

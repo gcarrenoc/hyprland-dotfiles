@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Google Calendar
+GenericName=Calendar
+Comment=Google Calendar (University account) in its own window
+Exec=google-chrome-stable --profile-directory=Default --app=https://calendar.google.com/calendar/r
+Icon=google-calendar-web
+StartupWMClass=chrome-calendar.google.com__calendar_r-Default
+Categories=Office;Calendar;
+Keywords=agenda;calendario;events;usm;
+StartupNotify=true

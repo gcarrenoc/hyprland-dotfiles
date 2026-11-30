@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Google Docs
+GenericName=Word Processor
+Comment=Google Docs (University account) in its own window
+Exec=google-chrome-stable --profile-directory=Default --app=https://docs.google.com/document/
+Icon=google-docs-web
+StartupWMClass=chrome-docs.google.com__document_-Default
+Categories=Office;WordProcessor;
+Keywords=documento;texto;writer;usm;
+StartupNotify=true
