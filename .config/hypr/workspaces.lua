@@ -25,7 +25,7 @@
 --   WS.send(n)    send window to workspace n (past the end: one new one)  Super+Shift+1…0
 --   WS.carry(±1)  take window to prev / next                Super+Ctrl+Shift+H/L
 --   WS.swap(±1)   move this workspace left / right          Super+Alt+H/L
---   WS.insert(±1) new empty workspace left / right of this   Super+Ctrl+Alt+H/L
+--   WS.insert(±1) new empty workspace left / right of this   Super + +  (right of this one)
 --   WS.remove()   remove the current workspace              Super+Ctrl+Q
 --   WS.prune()    remove empty workspaces you're not on     automatic (window closed / moved, workspace changed)
 

@@ -55,7 +55,7 @@ Hyprland 0.57. This is the only desktop now (GNOME was removed); the login scree
 | `Super + Ctrl + H / L` | Previous / next workspace (next at the end = add a new one) |
 | `Super + Ctrl + Shift + H / L` | Take window to previous / next workspace |
 | `Super + Alt + H / L` | Move the whole current workspace left / right (reorder workspaces) |
-| `Super + Ctrl + Alt + H / L` | Insert a new empty workspace to the left / right of this one and go there (the ones after shift up) |
+| `Super + +` | New empty workspace right after this one, and go there (on the last one: at the end) |
 | `Super + Ctrl + Q` | Remove the current workspace (its windows move to the previous one; the rest shift down) |
 | `Super + scroll` | Next / previous workspace (same rule) |
 | 4-finger swipe ← → | Next / previous workspace (same rule) |

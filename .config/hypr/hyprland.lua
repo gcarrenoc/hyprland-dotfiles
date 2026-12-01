@@ -272,8 +272,8 @@ hl.bind(M .. " + CTRL + SHIFT + H",  function() WS.carry(-1) end)               
 hl.bind(M .. " + CTRL + SHIFT + L",  function() WS.carry(1) end)                         -- take window to next workspace
 hl.bind(M .. " + ALT + H",           function() WS.swap(-1) end)                         -- move this workspace left (reorder)
 hl.bind(M .. " + ALT + L",           function() WS.swap(1) end)                          -- move this workspace right (reorder)
-hl.bind(M .. " + CTRL + ALT + H",    function() WS.insert(-1) end)                       -- new empty workspace to the left
-hl.bind(M .. " + CTRL + ALT + L",    function() WS.insert(1) end)                        -- new empty workspace to the right
+hl.bind(M .. " + plus",               function() WS.insert(1) end)                        -- new empty workspace right after this one (the + key)
+hl.bind(M .. " + KP_Add",             function() WS.insert(1) end)                        -- (+ on a number pad)
 hl.bind(M .. " + CTRL + Q",           function() WS.remove() end)                         -- remove this workspace (windows → previous)
 
 -- Screenshots, colour picker
