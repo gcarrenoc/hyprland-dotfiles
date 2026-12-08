@@ -6,7 +6,7 @@
   "spacing": 0,
 
   "modules-left":  ["custom/launcher", "hyprland/workspaces", "custom/newws"],
-  "modules-right": ["custom/focus", "group/indicators", "custom/state", "network", "bluetooth", "custom/dawn", "pulseaudio", "backlight", "battery", "clock#date", "clock", "custom/power"],
+  "modules-right": ["group/indicators", "custom/state", "network", "bluetooth", "custom/dawn", "pulseaudio", "backlight", "battery", "clock#date", "clock", "custom/power"],
 
   "custom/launcher": {
     "format": "<span font_family='Font Awesome 7 Brands' size='13087'></span>​",
@@ -45,7 +45,7 @@
       "class<chrome-docs\\.google\\.com__presentation_.*>": "<span alpha='85%'> <span font_family='Font Awesome 7 Free Solid' size='13087'></span></span>",
       "class<chrome-calendar\\.google\\.com__.*>": "<span alpha='85%'> <span font_family='Font Awesome 7 Free Solid' size='13087'></span></span>",
       "class<chrome-outlook\\.(cloud\\.microsoft|office\\.com)__.*>": "<span alpha='85%'> <span font_family='PaperMono Nerd Font' size='13804' letter_spacing='4307' weight='normal'>󰴢</span></span>",
-      "class<TickTick|ticktick>": "<span alpha='85%'> <span font_family='Font Awesome 7 Free Solid' size='13087'></span></span>",
+      "class<todoist|Todoist>": "<span alpha='85%'> <span font_family='Font Awesome 7 Free Solid' size='13087'></span></span>",
       "class<zoom>": "<span alpha='85%'> <span font_family='Font Awesome 7 Free Solid' size='13087'></span></span>",
       "class<com.obsproject.Studio>": "<span alpha='85%'> <span font_family='Font Awesome 7 Brands' size='13087'></span></span>",
       "class<org.inkscape.Inkscape>": "<span alpha='85%'> <span font_family='PaperMono Nerd Font' size='12829' rise='351' letter_spacing='5071' weight='normal'></span></span>",
@@ -113,12 +113,6 @@
   },
 
   // Only when something isn't as usual: recording, do not disturb, keep awake, power saver / performance
-  "custom/focus": {
-    "exec": "~/.config/hypr/scripts/focus-timer",
-    "return-type": "json",
-    "restart-interval": 5,
-    "on-click": "~/.config/hypr/scripts/focus-timer --focus"
-  },
   "custom/state": {
     "exec": "~/.config/hypr/scripts/bar-state",
     "return-type": "json",

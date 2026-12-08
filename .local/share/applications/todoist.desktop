@@ -1,0 +1,22 @@
+[Desktop Entry]
+Type=Application
+Name=Todoist
+GenericName=To-do list
+Comment=The Best To-Do List App and Task Manager
+# Official AppImage from todoist.com/linux_app/appimage (electron-dl.todoist.net), checked against the
+# SHA-512 in Todoist's latest-linux.yml. It updates itself the same way (built-in updater, same checksum).
+# The vendor launcher adds --no-sandbox; this one keeps Chromium's sandbox on.
+# Only Todoist's own links (todoist://, used to sign in from the browser): not images, unlike the vendor file.
+Exec=/home/gcarreno/.local/opt/todoist/Todoist.AppImage %U
+Icon=todoist
+Terminal=false
+Categories=Office;
+Keywords=tasks;todo;to-do;reminders;projects;
+MimeType=x-scheme-handler/todoist;x-scheme-handler/com.todoist;
+StartupWMClass=todoist
+Actions=new-window;
+
+[Desktop Action new-window]
+Name=New Window
+Name[es]=Nueva ventana
+Exec=/home/gcarreno/.local/opt/todoist/Todoist.AppImage --new-window

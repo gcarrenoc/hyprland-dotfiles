@@ -20,6 +20,7 @@ cups
 cups-pk-helper
 discord
 efibootmgr
+fastfetch
 fd
 firefox
 fish

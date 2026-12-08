@@ -19,7 +19,9 @@ SYSTEM_FILES=(/etc/sddm.conf.d/10-hyprlock.conf /etc/X11/xorg.conf.d/00-keyboard
               /etc/kernel/cmdline /etc/kernel/cmdline-lts /etc/mkinitcpio.d/linux.preset /etc/mkinitcpio.d/linux-lts.preset
               /etc/systemd/sleep.conf.d/10-hibernate-after.conf /etc/systemd/logind.conf.d/10-lid-hibernate.conf
               /usr/share/plymouth/themes/circle/circle.plymouth /etc/plymouth/plymouthd.conf
-              /etc/systemd/system/systemd-suspend-then-hibernate.service.d/kernel-guard.conf)
+              /etc/systemd/system/systemd-suspend-then-hibernate.service.d/kernel-guard.conf
+              /etc/sysctl.d/90-network-redirects.conf /etc/sysctl.d/99-vm-zram.conf
+              /etc/conf.d/pacman-contrib /etc/systemd/system/paccache.service.d/uninstalled.conf)
 
 snapshot_system() {
   for f in "${SYSTEM_FILES[@]}"; do
