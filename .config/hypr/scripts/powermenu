@@ -16,7 +16,7 @@ confirm() {
 
 case $choice in
   "$lock")     loginctl lock-session ;;
-  "$suspend")  systemctl suspend ;;
+  "$suspend")  ~/.config/hypr/scripts/hibernate --sleep ;;      # → hibernate after 3 h asleep
   "$hibernate") ~/.config/hypr/scripts/hibernate ;;
   "$logout")   confirm "Log out" && uwsm stop ;;
   "$reboot")   confirm "Restart" && systemctl reboot ;;

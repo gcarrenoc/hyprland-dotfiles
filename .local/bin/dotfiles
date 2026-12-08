@@ -14,7 +14,12 @@ SYS="$HOME/.config/system-config"
 SYSTEM_FILES=(/etc/sddm.conf.d/10-hyprlock.conf /etc/X11/xorg.conf.d/00-keyboard.conf
               /etc/xdg/reflector/reflector.conf /etc/systemd/zram-generator.conf /etc/nftables.conf
               /etc/mkinitcpio.conf /usr/lib/systemd/system-sleep/boot-esp
-              /etc/systemd/journald.conf.d/sync.conf /etc/NetworkManager/conf.d/wifi-powersave-off.conf)
+              /etc/systemd/journald.conf.d/sync.conf /etc/NetworkManager/conf.d/wifi-powersave-off.conf
+              /etc/udev/rules.d/70-moondrop-dawn.rules
+              /etc/kernel/cmdline /etc/kernel/cmdline-lts /etc/mkinitcpio.d/linux.preset /etc/mkinitcpio.d/linux-lts.preset
+              /etc/systemd/sleep.conf.d/10-hibernate-after.conf /etc/systemd/logind.conf.d/10-lid-hibernate.conf
+              /usr/share/plymouth/themes/circle/circle.plymouth /etc/plymouth/plymouthd.conf
+              /etc/systemd/system/systemd-suspend-then-hibernate.service.d/kernel-guard.conf)
 
 snapshot_system() {
   for f in "${SYSTEM_FILES[@]}"; do

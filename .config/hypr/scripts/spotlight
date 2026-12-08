@@ -270,7 +270,7 @@ def system_actions():
     onoff = lambda on: "Turn off" if on else "Turn on"
     acts = [
         ("lock", "Lock Screen", "Lock now", "system-lock-screen", "lock", ["loginctl", "lock-session"], False),
-        ("sleep", "Sleep", "Suspend the laptop", "system-suspend", "suspend", ["systemctl", "suspend"], False),
+        ("sleep", "Sleep", "Suspend the laptop", "system-suspend", "suspend", [str(SCRIPTS / "hibernate"), "--sleep"], False),
         *([("hibernate", "Hibernate", "Save everything to disk and turn off", "system-suspend-hibernate", "hibernate sleep disk",
             [str(SCRIPTS / "hibernate")], True)] if state(lambda: subprocess.run([str(SCRIPTS / "hibernate"), "--can"]).returncode == 0) else []),
         ("restart", "Restart", "Restart the computer", "system-reboot", "reboot reset", ["systemctl", "reboot"], True),

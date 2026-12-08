@@ -1,0 +1,1 @@
+cryptdevice=PARTUUID=45e29c54-ec91-43b2-97ad-986cdbed0ed9:root root=/dev/mapper/root zswap.enabled=0 rw rootfstype=ext4 quiet splash

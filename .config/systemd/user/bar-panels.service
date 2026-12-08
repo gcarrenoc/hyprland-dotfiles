@@ -1,5 +1,5 @@
 [Unit]
-Description=The bar's panels: Wi-Fi, Bluetooth, sound, brightness, battery
+Description=The bar's panels: Wi-Fi, Bluetooth, sound, DAC, brightness, battery
 PartOf=graphical-session.target
 After=graphical-session.target
 ConditionEnvironment=WAYLAND_DISPLAY

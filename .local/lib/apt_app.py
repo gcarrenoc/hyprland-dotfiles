@@ -7,7 +7,7 @@ unpacked next to it and used from the app's next start (its launcher), or at onc
 
 Every download is verified before it's used:
   1. the saved key has the pinned fingerprint (and is the only one in the file)
-  2. the repository index (InRelease) is signed by that key — checksums are read only from the
+  2. the repository index (InRelease, or Release + Release.gpg) is signed by that key — checksums are read only from the
      verified text
   3. the package list matches the signed SHA-256
   4. the .deb matches the package list's SHA-256
@@ -114,10 +114,20 @@ class AptApp:
         keyring = work / "key.gpg"
         keyring.write_bytes(subprocess.run(["gpg", "--homedir", str(gnupg), "--dearmor"],
                                            input=self.key.read_bytes(), capture_output=True, check=True).stdout)
-        self.fetch(f"{self.repo}/dists/stable/InRelease", work / "InRelease")
         verified = work / "Release.verified"
-        r = subprocess.run(["gpgv", "--keyring", str(keyring), "--output", str(verified), str(work / "InRelease")],
-                           capture_output=True, text=True)
+        try:                                               # one file, signature inside (most repositories)
+            self.fetch(f"{self.repo}/dists/stable/InRelease", work / "InRelease")
+            r = subprocess.run(["gpgv", "--keyring", str(keyring), "--output", str(verified), str(work / "InRelease")],
+                               capture_output=True, text=True)
+        except urllib.error.HTTPError as e:                # no InRelease: Release + its separate signature
+            if e.code != 404:                              # (Anthropic's repository since 2026-12-02)
+                raise
+            self.fetch(f"{self.repo}/dists/stable/Release", work / "Release")
+            self.fetch(f"{self.repo}/dists/stable/Release.gpg", work / "Release.gpg")
+            r = subprocess.run(["gpgv", "--keyring", str(keyring), str(work / "Release.gpg"), str(work / "Release")],
+                               capture_output=True, text=True)
+            if r.returncode == 0:                          # the whole file is what was signed
+                shutil.copyfile(work / "Release", verified)
         if r.returncode != 0 or not verified.exists():
             raise Wrong("the repository's signature is NOT valid (or its key changed):\n" + r.stderr)
         m = re.search(rf"^ ([0-9a-f]{{64}}) +\d+ main/binary-{ARCH}/Packages$", verified.read_text(), re.M)

@@ -1,4 +1,5 @@
 1password
+brlaser
 google-chrome
 insync
 neofetch

@@ -6,7 +6,7 @@
   "spacing": 0,
 
   "modules-left":  ["custom/launcher", "hyprland/workspaces", "custom/newws"],
-  "modules-right": ["custom/focus", "group/indicators", "custom/state", "network", "bluetooth", "pulseaudio", "backlight", "battery", "clock#date", "clock", "custom/power"],
+  "modules-right": ["custom/focus", "group/indicators", "custom/state", "network", "bluetooth", "custom/dawn", "pulseaudio", "backlight", "battery", "clock#date", "clock", "custom/power"],
 
   "custom/launcher": {
     "format": "<span font_family='Font Awesome 7 Brands' size='13087'></span>​",
@@ -140,6 +140,14 @@
     "tooltip-format-enumerate-connected": "{device_alias}",
     "tooltip-format-enumerate-connected-battery": "{device_alias}  ·  {device_battery_percentage}%",
     "on-click": "~/.config/hypr/scripts/panel bluetooth"
+  },
+
+  // Moondrop Dawn Pro DAC: only while it's plugged in; restores its gain, filter and light on plug-in
+  "custom/dawn": {
+    "exec": "~/.config/hypr/scripts/dawn watch",
+    "return-type": "json",
+    "restart-interval": 5,
+    "on-click": "~/.config/hypr/scripts/panel dawn"
   },
 
   "pulseaudio": {

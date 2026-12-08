@@ -22,7 +22,7 @@ G = {k: chr(v) for k, v in {
     "battery": 0xf244, "charging": 0xe55b, "full": 0xf240, "low": 0xf243, "medium": 0xf242, "plug": 0xf1e6,
     "btoff": 0xf294, "more": 0xf141, "keyboard": 0xf11c, "mouse": 0xf8cc, "gamepad": 0xf11b, "phone": 0xf3cf,
     "printer": 0xf02f, "watch": 0xf017, "loudspeaker": 0xf8d7, "sun": 0xf185, "moon": 0xf186, "warm": 0xf2c9,
-    "coffee": 0xf7b6, "auto": 0xe2ca, "leaf": 0xf06c, "scale": 0xf24e, "rocket": 0xf135,
+    "coffee": 0xf7b6, "gauge": 0xf625, "bulb": 0xf0eb, "auto": 0xe2ca, "leaf": 0xf06c, "scale": 0xf24e, "rocket": 0xf135,
 }.items()}
 # one Wi-Fi glyph exists: the signal is shown by how strong it looks; dim = off
 FAINT = {"wifi0": 0.4, "wifi1": 0.6, "wifi2": 0.8, "wifioff": 0.4, "btoff": 0.4}

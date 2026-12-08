@@ -1,0 +1,101 @@
+#!/usr/bin/env python3
+"""dawn — the Moondrop Dawn Pro USB DAC: gain, digital filter, light and hardware volume.
+
+  dawn                         what it's set to now
+  dawn gain low|high           and remembered
+  dawn filter 0-4              0 fast roll-off low latency · 1 fast phase-compensated
+                               2 slow low latency · 3 slow phase-compensated · 4 non-oversampling
+  dawn led on|off|temp         temp = off until unplugged (not remembered)
+  dawn volume 0-100            the DAC's own volume (not remembered)
+  dawn restore                 send the remembered gain, filter and light
+  dawn watch                   for Waybar (custom/dawn): an icon while it's plugged in, and on every
+                               plug-in (and at login) the remembered settings go back to the DAC
+
+The DAC forgets everything when unplugged; ~/.local/state/dawn-pro.json keeps your choice.
+The commands: scripts/panels/moondrop.py. The panel: scripts/panel dawn.
+"""
+import ctypes, json, signal, subprocess, sys, time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / "panels"))
+sys.dont_write_bytecode = True
+import moondrop as m
+
+FA = "<span font_family='Font Awesome 7 Free Solid' size='13087'>{}</span>"
+ICON = ""                                          # sliders
+
+
+def describe(s):
+    return (f"{m.NAME}\nGain {m.GAINS[s['gain']].lower()}  ·  volume {s['volume']}%\n"
+            f"{m.FILTERS[s['filter']]}\nLight {m.LEDS[s['led']].lower()}")
+
+
+def watch():
+    """One JSON line per change. Listens to udev (no polling); restores the settings on plug-in."""
+    last = None
+
+    def emit(plugged):
+        nonlocal last
+        line = {"text": "", "class": "absent", "tooltip": ""}
+        if plugged:
+            try:
+                line = {"text": FA.format(ICON) + "​", "class": "on", "tooltip": describe(m.status())}
+            except m.DawnError as e:
+                line = {"text": FA.format(ICON) + "​", "class": "error", "tooltip": f"{m.NAME}: {e}"}
+        out = json.dumps(line, ensure_ascii=False)
+        if out != last:
+            print(out, flush=True)
+            last = out
+
+    def arrived():
+        for _ in range(10):                              # just plugged in: give it a moment to start
+            time.sleep(0.3)
+            try:
+                m.restore()
+                break
+            except m.DawnError:
+                continue
+        emit(True)
+
+    plugged = m.present()
+    arrived() if plugged else emit(False)
+    mon = subprocess.Popen(["udevadm", "monitor", "--udev", "--subsystem-match=usb/usb_device"],
+                           stdout=subprocess.PIPE, text=True, bufsize=1,      # ends with us (PR_SET_PDEATHSIG)
+                           preexec_fn=lambda: ctypes.CDLL(None).prctl(1, signal.SIGTERM))
+    for line in mon.stdout:
+        if " add " not in line and " remove " not in line and " bind " not in line:
+            continue
+        now = m.present()
+        if now and not plugged:
+            arrived()
+        elif not now and plugged:
+            emit(False)
+        plugged = now
+
+
+def main(args):
+    words = {"gain": {"low": 0, "high": 1}, "led": {"on": 0, "temp": 1, "off": 2}}
+    if not args:
+        print(describe(m.status()))
+    elif args[0] == "watch":
+        watch()
+    elif args[0] == "restore":
+        sent = m.restore()
+        print("Restored: " + (", ".join(f"{k} {v}" for k, v in sent.items()) or "nothing saved yet"))
+    elif args[0] in ("gain", "filter", "led", "volume") and len(args) == 2:
+        value = words[args[0]].get(args[1].lower()) if args[0] in words else (int(args[1]) if args[1].isdigit() else None)
+        if value is None:
+            sys.exit(__doc__)
+        m.change(args[0], value)
+        print(describe(m.status()))
+    else:
+        sys.exit(__doc__)
+
+
+if __name__ == "__main__":
+    try:
+        main(sys.argv[1:])
+    except m.DawnError as e:
+        sys.exit(f"dawn: {e}")
+    except KeyboardInterrupt:
+        pass

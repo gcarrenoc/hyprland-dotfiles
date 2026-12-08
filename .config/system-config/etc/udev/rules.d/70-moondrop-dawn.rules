@@ -1,0 +1,3 @@
+# Moondrop Dawn Pro (USB DAC): lets the person at the screen change gain, filter, light and volume
+# (~/.config/hypr/scripts/dawn and the bar's DAC panel). Before 73-seat-late, which turns uaccess into access.
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="2fc6", ATTR{idProduct}=="f06a", TAG+="uaccess"

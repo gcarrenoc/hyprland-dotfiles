@@ -2,7 +2,7 @@
 # What hypridle does when nobody is at the laptop (~/.config/hypr/hypridle.conf).
 #   idle dim       half as bright as now, never brighter; remembers the level
 #   idle undim     back to that level
-#   idle suspend   sleep on battery; on the charger keep working (screen off and locked)
+#   idle suspend   sleep on battery (→ hibernate after 3 h: scripts/hibernate --sleep); on the charger keep working
 set -u
 case ${1:-} in
   dim)
@@ -11,6 +11,6 @@ case ${1:-} in
     brightnessctl -q -s                                      # remember
     (( low < now )) && brightnessctl -q set "$low" ;;
   undim)   brightnessctl -q -r ;;
-  suspend) cat /sys/class/power_supply/{AC,ADP}*/online 2>/dev/null | grep -q 1 || systemctl suspend ;;
+  suspend) cat /sys/class/power_supply/{AC,ADP}*/online 2>/dev/null | grep -q 1 || "$HOME/.config/hypr/scripts/hibernate" --sleep ;;
 esac
 exit 0

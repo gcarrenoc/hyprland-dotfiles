@@ -84,3 +84,8 @@ about = Compressed swap in RAM (zram, up to 8 GB): faster than disk swap
 packages = zram-generator
 root = .config/system-config/etc/systemd/zram-generator.conf
 notes = Active after a restart
+
+[dac]
+about = Moondrop Dawn Pro USB DAC: gain, filter, light and volume from the bar (panel + `dawn` command); settings come back on every plug-in
+root = .config/system-config/etc/udev/rules.d/70-moondrop-dawn.rules
+notes = The panel and command come with core; this part only lets your user talk to the DAC. Unplug and replug it once afterwards

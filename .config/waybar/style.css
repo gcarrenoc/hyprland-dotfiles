@@ -31,7 +31,7 @@ tooltip label {
 /* Pills */
 #custom-launcher, #workspaces,
 #indicators, #custom-state, #custom-focus, #clock, #custom-power,
-#network, #bluetooth, #pulseaudio, #backlight, #battery {
+#network, #bluetooth, #custom-dawn, #pulseaudio, #backlight, #battery {
   background-color: @pill;
   color: @text;
   padding: 0 11px;
@@ -71,7 +71,7 @@ tooltip label {
 
 
 /* network · volume · brightness · battery are one joined pill */
-#network, #bluetooth, #pulseaudio, #backlight, #battery {
+#network, #bluetooth, #custom-dawn, #pulseaudio, #backlight, #battery {
   margin-left: 0;
   margin-right: 0;
   border-radius: 0;
@@ -81,6 +81,8 @@ tooltip label {
 #network.disconnected { color: @alert; }
 #bluetooth { color: @status; }
 #bluetooth.off, #bluetooth.disabled { color: alpha(@status, 0.45); }   /* off: dim */
+#custom-dawn { color: @status; }
+#custom-dawn.error { color: alpha(@status, 0.45); }   /* plugged in, no answer */
 #pulseaudio { color: @status; }
 #pulseaudio.muted { color: @alert; }
 #backlight { color: @status; }
