@@ -1,6 +1,7 @@
 """Battery panel (under the bar's battery).
 
-  Charge, time left and what the battery is doing · power mode (power saver, balanced, performance)
+  Charge, time left and what the battery is doing · charge to 100 % (the charge limit, off or on)
+  Power mode (power saver, balanced, performance)
   Keep awake (caffeinate): until turned off, or for a while
   Details: power in use, health and cycles, charge limit
 
@@ -93,6 +94,18 @@ class BatteryPanel(DropPanel):
         self.set_awake(*(["inf"] if on else ["stop"]))
         return False
 
+    def switch_full(self, _switch, on):
+        """Charge to 100 %: UPower's charge limit off (it remembers it, also after a restart)."""
+        def done(proxy, result):
+            try:
+                proxy.call_finish(result)
+                self.error = None
+            except GLib.Error as e:
+                self.error, self.shape = e.message, None          # redraw: the switch goes back
+            self.build()
+        self.bat.call("EnableChargeThreshold", GLib.Variant("(b)", (not on,)), Gio.DBusCallFlags.NONE, 5000, None, done)
+        return False
+
     def status(self):
         """(glyph, percent, what the battery is doing)"""
         pct, state = round(self.get(self.bat, "Percentage", 0)), self.get(self.bat, "State", 0)
@@ -128,7 +141,9 @@ class BatteryPanel(DropPanel):
         start, end = number("charge_control_start_threshold"), number("charge_control_end_threshold")
         if end and end < 100:
             facts.append(("Charge limit", f"{end}%" + (f" (from {start}%)" if start else "")))
-        shape = repr((glyph, pct, doing, mode, degraded, modes, automatic, facts, self.awake, self.error))
+        # None: this battery has no charge limit
+        to_full = not self.get(self.bat, "ChargeThresholdEnabled") if self.get(self.bat, "ChargeThresholdSupported") else None
+        shape = repr((glyph, pct, doing, to_full, mode, degraded, modes, automatic, facts, self.awake, self.error))
         if shape == self.shape:
             return
         self.shape = shape
@@ -144,7 +159,19 @@ class BatteryPanel(DropPanel):
         bar.add_css_class("low" if glyph in ("battery", "low") and pct <= 20 else "level")
         card.append(bar)
         card.append(text(doing, "note"))
+        if to_full is not None:
+            row = box(False, 8)
+            row.append(fa("charging")); row.append(text("Charge to 100%"))
+            switch = Gtk.Switch(active=to_full, valign=Gtk.Align.CENTER, tooltip_text="Off: stops at the charge limit, which wears the battery less")
+            switch.set_name("to-full")
+            switch.connect("state-set", self.switch_full)
+            row.append(switch)
+            card.append(row)
+            if to_full:
+                card.append(text("No limit: wears it out faster", "note"))
         self.panel.append(card)
+        if to_full is not None and keep == "to-full":
+            switch.grab_focus()
 
         card = self.section("POWER MODE")
         for key, name, icon in MODES:
