@@ -5,8 +5,8 @@
 #                      waiting for a restart: the new kernel couldn't resume what this one saves)
 #   hibernate --auto   exit 0 if the battery rule may use it by itself: possible and tested once
 #   hibernate --tested you tried it and it came back fine
-#   hibernate --sleep  sleep now; once tested, after 3 h asleep (or a nearly empty battery) save to disk and turn off
-#                      (suspend-then-hibernate, /etc/systemd/sleep.conf.d/10-hibernate-after.conf); before: plain sleep
+#   hibernate --sleep  sleep now; once tested, save to disk and turn off later, with a Mac's timings
+#                      (suspend-then-hibernate, /usr/local/bin/mac-sleep); before: plain sleep
 TESTED="$HOME/.local/state/hibernation-tested"
 can() { grep -q 'resume=' /proc/cmdline && grep -q '^/swapfile ' /proc/swaps && [[ -d /usr/lib/modules/$(uname -r) ]] &&
         [[ $(busctl call org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager CanHibernate 2>/dev/null) == *yes* ]]; }

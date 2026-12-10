@@ -2,7 +2,7 @@
 # What hypridle does when nobody is at the laptop (~/.config/hypr/hypridle.conf).
 #   idle dim       half as bright as now, never brighter; remembers the level
 #   idle undim     back to that level
-#   idle suspend   sleep on battery (→ hibernate after 3 h: scripts/hibernate --sleep); on the charger keep working
+#   idle suspend   sleep on battery (→ hibernates later: scripts/hibernate --sleep); on the charger keep working
 set -u
 case ${1:-} in
   dim)

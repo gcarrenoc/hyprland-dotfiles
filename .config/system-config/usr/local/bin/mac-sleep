@@ -1,0 +1,78 @@
+#!/bin/bash
+# mac-sleep — sleep first, hibernate later, with the timings of a Mac. Run as root by
+# systemd-suspend-then-hibernate.service (lid, idle, power menu, Spotlight).
+#
+#   on the charger           stays asleep, never hibernates
+#   battery above 50 %       hibernates after 24 h asleep   (macOS: standbydelayhigh)
+#   battery 50 % or less     after 3 h                      (macOS: standbydelaylow)
+#   battery 20 % or less     after 30 min
+#   battery 5 % or less      at once
+#
+# While asleep it looks at the battery every 3 h at most (about a second, screen locked), so it
+# notices falling under 50 % or losing the charger. Only time asleep on battery counts.
+#
+# Why not systemd's own timer: the clock alarm rings on whole seconds, up to 1 s early, and systemd
+# then takes it for you waking the laptop: it stays awake instead of hibernating (seen 4 times in
+# 10, 8–10 December 2026). Here an alarm up to 3 s early still counts as the alarm.
+#
+# Log: journalctl -t mac-sleep      Undo: delete mac-sleep.conf in
+# /etc/systemd/system/systemd-suspend-then-hibernate.service.d, then systemctl daemon-reload
+SLEEP=/usr/lib/systemd/systemd-sleep
+SUPPLY=/sys/class/power_supply
+ALARM=/sys/class/rtc/rtc0/wakealarm
+LID=/proc/acpi/button/lid
+UPTIME=/proc/uptime                       # counts time asleep too
+MODULES=/usr/lib/modules/$(uname -r)
+HIGH=50 LOW=20 EMPTY=5                    # battery %
+AFTER_HIGH=86400 AFTER_MID=10800 AFTER_LOW=1800 CHECK=10800 EARLY=3     # seconds
+
+log()       { logger -t mac-sleep -- "$*"; }
+seconds()   { local t; read -r t _ < "$UPTIME"; echo "${t%.*}"; }
+lid_open()  { grep -qs open "$LID"/*/state; }
+on_charger() {
+  local d
+  for d in "$SUPPLY"/*; do
+    [[ $(cat "$d/type" 2>/dev/null) == Mains && $(cat "$d/online" 2>/dev/null) == 1 ]] && return 0
+  done
+  return 1
+}
+battery() { cat "$SUPPLY"/BAT*/capacity 2>/dev/null | head -1; }
+set_alarm() { echo 0 > "$ALARM" && echo "+$1" > "$ALARM"; } 2>/dev/null
+clear_alarm() { echo 0 > "$ALARM"; } 2>/dev/null
+
+# After a kernel update, until a restart, a hibernated session couldn't come back: only sleep.
+[[ -d $MODULES ]] || { log "kernel updated, not restarted yet: plain sleep"; exec "$SLEEP" suspend; }
+cap=$(battery)
+[[ $cap =~ ^[0-9]+$ ]] || { log "can't read the battery: systemd's own timer"; exec "$SLEEP" suspend-then-hibernate; }
+
+lid_open && started_open=1 || started_open=0
+asleep=0                                  # seconds asleep on battery
+while :; do
+  cap=$(battery)
+  if on_charger; then
+    asleep=0 wait=$CHECK counts=0
+    log "charger, ${cap}%: asleep, next look in $((wait / 60)) min"
+  else
+    if   (( cap <= EMPTY )); then limit=0
+    elif (( cap <= LOW ));   then limit=$AFTER_LOW
+    elif (( cap <= HIGH ));  then limit=$AFTER_MID
+    else                          limit=$AFTER_HIGH; fi
+    left=$(( limit - asleep ))
+    if (( left <= 60 )); then
+      log "battery ${cap}%, asleep $((asleep / 60)) min: hibernating"
+      "$SLEEP" hibernate && exit 0
+      log "couldn't hibernate: plain sleep"; exec "$SLEEP" suspend
+    fi
+    wait=$(( left < CHECK ? left : CHECK )) counts=1
+    log "battery ${cap}%: asleep, hibernates in $((left / 60)) min, next look in $((wait / 60)) min"
+  fi
+  set_alarm "$wait" || { log "can't set the clock alarm: systemd's own timer"; exec "$SLEEP" suspend-then-hibernate; }
+  t0=$(seconds)
+  "$SLEEP" suspend; rc=$?
+  slept=$(( $(seconds) - t0 ))
+  clear_alarm
+  (( rc == 0 )) || { log "sleep failed ($rc)"; exit "$rc"; }
+  (( slept < wait - EARLY )) && { log "woken up after $((slept / 60)) min"; exit 0; }
+  (( ! started_open )) && lid_open && { log "lid opened after $((slept / 60)) min"; exit 0; }
+  asleep=$(( asleep + slept * counts ))
+done

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """jupyter-app — JupyterLab as a desktop app (background server + app window + bar icon).
 
-  jupyter-app open [lab|notebook]   start the server if needed, open it in its own window
+  jupyter-app open [lab|notebook] [FILE]   start the server if needed, open it (or FILE) in its own window
   jupyter-app stop                  stop the server (running notebooks are shut down cleanly)
   jupyter-app waybar                JSON for the bar icon (empty = hidden while stopped)
 
@@ -9,7 +9,7 @@ The server is the systemd user service jupyterlab.service (~/.config/systemd/use
 this computer only (127.0.0.1), folder = your home, idle notebooks shut down after 1 h,
 the server itself after 2 h without activity. Logs: journalctl --user -u jupyterlab
 """
-import json, os, subprocess, sys, time, urllib.request
+import json, os, subprocess, sys, time, urllib.parse, urllib.request
 from pathlib import Path
 
 SERVICE = "jupyterlab.service"
@@ -49,7 +49,25 @@ def notify(title, body="", urgency="low"):
     subprocess.run(["notify-send", "-a", "JupyterLab", "-u", urgency, "-i", "org.jupyter.JupyterLab", title, body])
 
 
-def open_app(page):
+def server_path(file):
+    """FILE as the server sees it (relative to its folder, your home), or None if it can't show it."""
+    for p in (Path(os.path.abspath(file)), Path(file).resolve()):
+        if p.is_file() and p.is_relative_to(Path.home()):
+            rel = p.relative_to(Path.home())
+            if not any(part.startswith(".") for part in rel.parts):     # Jupyter refuses hidden folders
+                return rel.as_posix()
+    return None
+
+
+def open_app(page, file=None):
+    tree = ""
+    if file:
+        rel = server_path(file)
+        if rel is None:
+            notify(f"Jupyter can't open {Path(file).name}",
+                   "It only opens files in your home folder, outside hidden folders.", "normal")
+            return
+        tree = "/tree/" + urllib.parse.quote(rel)
     if not active():
         notify("Starting JupyterLab…")
         if run("systemctl", "--user", "start", SERVICE).returncode != 0:
@@ -68,7 +86,7 @@ def open_app(page):
     else:
         notify("JupyterLab didn't answer", "journalctl --user -u jupyterlab", "normal")
         return
-    url = f"{info['url']}{PAGES.get(page, 'lab')}?token={info['token']}"
+    url = f"{info['url']}{PAGES.get(page, 'lab')}{tree}?token={info['token']}"
     browser = ["google-chrome-stable", f"--app={url}"]    # its own window: no tabs or address bar
     if subprocess.run(["which", "google-chrome-stable"], capture_output=True).returncode != 0:
         browser = ["xdg-open", url]
@@ -148,7 +166,7 @@ def waybar():
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
     if cmd == "open":
-        open_app(sys.argv[2] if len(sys.argv) > 2 else "lab")
+        open_app(sys.argv[2] if len(sys.argv) > 2 else "lab", sys.argv[3] if len(sys.argv) > 3 else None)
     elif cmd == "stop":
         stop()
     elif cmd == "waybar":

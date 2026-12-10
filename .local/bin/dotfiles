@@ -20,6 +20,8 @@ SYSTEM_FILES=(/etc/sddm.conf.d/10-hyprlock.conf /etc/X11/xorg.conf.d/00-keyboard
               /etc/systemd/sleep.conf.d/10-hibernate-after.conf /etc/systemd/logind.conf.d/10-lid-hibernate.conf
               /usr/share/plymouth/themes/circle/circle.plymouth /etc/plymouth/plymouthd.conf
               /etc/systemd/system/systemd-suspend-then-hibernate.service.d/kernel-guard.conf
+              /etc/systemd/system/systemd-suspend-then-hibernate.service.d/mac-sleep.conf /usr/local/bin/mac-sleep
+              /usr/lib/systemd/system-sleep/one-password /etc/systemd/logind.conf.d/20-power-button.conf
               /etc/sysctl.d/90-network-redirects.conf /etc/sysctl.d/99-vm-zram.conf
               /etc/conf.d/pacman-contrib /etc/systemd/system/paccache.service.d/uninstalled.conf)
 

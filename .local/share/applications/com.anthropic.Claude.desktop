@@ -10,11 +10,11 @@ StartupNotify=true
 # Matches the Wayland app_id / X11 WM_CLASS Chromium derives from
 # package.json desktopName, so docks group windows under this entry.
 StartupWMClass=com.anthropic.Claude
-# second-instance just focuses mainWindow; suppress GNOME's default "New Window" item
+# Suppress GNOME's default "New Window" item: it would only focus the main window
 SingleMainWindow=true
 Categories=Utility;Development;
 MimeType=x-scheme-handler/claude;application/vnd.anthropic.mcpb;application/vnd.anthropic.skill;
-Actions=NewChat;NewCode;
+Actions=NewChat;NewCode;new-window;
 
 [Desktop Action NewChat]
 Name=New Chat
@@ -23,3 +23,7 @@ Exec=/home/gcarreno/.local/bin/claude-desktop "claude://claude.ai/new?surface=ch
 [Desktop Action NewCode]
 Name=New Claude Code Session
 Exec=/home/gcarreno/.local/bin/claude-desktop "claude://code/new?source=desktop_action"
+
+[Desktop Action new-window]
+Name=New Window
+Exec=/home/gcarreno/.local/bin/claude-desktop "claude://code/new?window=new&source=desktop_action"
