@@ -202,7 +202,7 @@ way is picked up at the next login. Generator: `~/.config/hypr/scripts/theme`.
 
 ## Backup (dotfiles)
 
-Your config is versioned in Git (`~/.dotfiles`, files stay in place) and pushed to the **public** GitHub repo **gcarrenoc/hyprland-dotfiles**. New machine: `~/.config/system-config/setup`.
+Your config is versioned in Git (`~/.dotfiles`, files stay in place) and pushed to the **public** GitHub repo **gcarrenoc/hyprland-dotfiles**. New machine: `~/.config/system-config/setup`, then the manual steps in `~/.config/system-config/POST-INSTALL.md` (boot entry, hibernation, AUR apps, sign-ins).
 
 | Command | What it does |
 |---|---|

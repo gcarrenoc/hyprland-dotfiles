@@ -30,9 +30,14 @@ if ask "Copy the system files to /etc (login screen, keyboard, mirrors, swap, fi
   # what the /etc files rely on: the boot screen theme and the Mac-style sleep script
   sudo install -D -m 644 "$DIR/usr/share/plymouth/themes/circle/circle.plymouth" /usr/share/plymouth/themes/circle/circle.plymouth
   sudo install -D -m 755 "$DIR/usr/local/bin/mac-sleep" /usr/local/bin/mac-sleep
+  # the boot images need kernel options: this laptop's own (the ones it booted with), never the repo's
+  for f in /etc/kernel/cmdline /etc/kernel/cmdline-lts; do
+    [[ -f $f ]] || sed -E 's/(^| )(BOOT_IMAGE|initrd)=[^ ]*//g; s/^ +//' /proc/cmdline | sudo install -D -m 644 /dev/stdin "$f"
+  done
   sudo systemctl daemon-reload
+  sudo pacman -S --needed --noconfirm nftables           # only a dependency here: not in packages/arch.txt
   sudo systemctl enable --now nftables.service
-  echo "  then rebuild the boot images:  sudo mkinitcpio -P"
+  echo "  then rebuild the boot images:  sudo mkinitcpio -P   (POST-INSTALL.md, step 2)"
 fi
 if [[ -f $DIR/usr/lib/systemd/system-sleep/one-password ]] &&
    ask "One password after hibernating? Only if the disk ALWAYS asks for its password (no TPM / key file)"; then
@@ -47,9 +52,16 @@ if ask "Enable the desktop services and timers?"; then
     clipboard-history@text clipboard-history@image \
     nightlight-auto.timer power-watch.timer
 fi
+if ask "Desktop look: Papirus-Dark icons, Fira Sans and PaperMono fonts?"; then
+  # these live in GNOME's settings database (dconf), not in a file of the repo
+  gsettings set org.gnome.desktop.interface icon-theme 'Papirus-Dark'
+  gsettings set org.gnome.desktop.interface font-name 'Fira Sans 11'
+  gsettings set org.gnome.desktop.interface monospace-font-name 'PaperMono Nerd Font Mono 11'
+fi
 if ask "Download Claude Desktop, VS Code, MDHero and pandoc (verified)?"; then
   "$HOME/.local/bin/appup" || true                      # later updates: run  appup  yourself
 fi
 echo
 echo "AUR packages to review and install by hand:"; sed 's/^/  /' "$DIR/packages/aur.txt"
 echo "Colours: run  wallpaper <image>   ·   then log in to \"Hyprland (uwsm-managed)\"."
+echo "Then the steps no script can do (boot entry, hibernation, sign-ins…): ~/.config/system-config/POST-INSTALL.md"
