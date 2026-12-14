@@ -11,9 +11,9 @@
 -- Dragged away from its zone, a window joins the others again. An edge shared with another screen
 -- isn't a zone.
 --
--- Keys, like Windows: Super + ← / → = left / right half (in a quarter: same height, that side) ·
--- Super + ↑ = whole screen; from a half: its top quarter; from a bottom quarter: the half again ·
--- Super + ↓ = from a top quarter: the half again; from a half: its bottom quarter; from a bottom quarter
+-- Keys, like Windows: Super + Shift + H / L = left / right half (in a quarter: same height, that side) ·
+-- Super + Shift + K = whole screen; from a half: its top quarter; from a bottom quarter: the half again ·
+-- Super + Shift + J = from a top quarter: the half again; from a half: its bottom quarter; from a bottom quarter
 -- or the whole screen: back to how it was (with the others again, or floating if it was).
 --
 -- The tiling itself is a Lua layout, "lua:snap" (S.recalculate below): Hyprland gives it the usable
@@ -22,8 +22,8 @@
 --
 -- Resizing: each workspace has dividers — one between the left and right side, one across each side.
 -- Drag the gap between two tiled windows to move that divider, or Super + right-drag a window (the
--- edges nearest the pointer follow it), or Super + Ctrl + arrows: ← → move the divider between left and
--- right, ↑ ↓ the one across the focused window's side (a floating window just gets narrower / wider,
+-- edges nearest the pointer follow it), or Super + Alt + H / J / K / L: H L move the divider between left
+-- and right, K J the one across the focused window's side (a floating window just gets narrower / wider,
 -- shorter / taller). Super + Ctrl + 0 puts this workspace's dividers back in the middle. Halves and corners, snapped or not, follow the dividers.
 -- (Hyprland's own resize does nothing for a Lua layout: it doesn't tell the layout the new size.)
 --
@@ -229,7 +229,7 @@ end
 
 function S.zone_of(w) return w and zones[w.address] and zones[w.address].zone or nil end
 
--- Super + arrows: where each arrow takes a window from where it is now
+-- Super + Shift + H / J / K / L: where each direction takes a window from where it is now
 local ARROWS = {
     left  = { tl = "tl", tr = "tl", bl = "bl", br = "bl", _ = "left" },
     right = { tl = "tr", tr = "tr", bl = "br", br = "br", _ = "right" },
@@ -565,7 +565,7 @@ local function do_resize(c)
     end
 end
 
--- Super + Ctrl + arrows: move a divider the way the arrow points (hold to repeat)
+-- Super + Alt + H / J / K / L: move a divider that way (hold to repeat)
 local STEP = 0.025
 function S.nudge(dir, w)
     w = w or hl.get_active_window()
@@ -682,9 +682,9 @@ end
 
 hl.on("window.destroy", function(w) if w and w.address then zones[w.address], saved[w.address] = nil, nil end end)
 
-for _, dir in ipairs({ "left", "right", "up", "down" }) do
-    hl.bind("SUPER + " .. dir, function() S.arrow(dir) end)
-    hl.bind("SUPER + CTRL + " .. dir, function() S.nudge(dir) end, { repeating = true })
+for key, dir in pairs({ H = "left", J = "down", K = "up", L = "right" }) do
+    hl.bind("SUPER + SHIFT + " .. key, function() S.arrow(dir) end)                    -- snap
+    hl.bind("SUPER + ALT + " .. key, function() S.nudge(dir) end, { repeating = true }) -- resize
 end
 hl.bind("SUPER + CTRL + 0", function() S.reset() end)
 

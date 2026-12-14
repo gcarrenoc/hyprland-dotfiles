@@ -212,14 +212,14 @@ hl.bind(M .. " + I",                  run(scripts .. "keybinds"))               
 hl.bind(M .. " + Q",                  hl.dsp.window.close())
 hl.bind(M .. " + SHIFT + Q",          run(scripts .. "quit-app"))                   -- quit the app: all its windows + tray (like Cmd+Q)
 hl.bind(M .. " + T",                  hl.dsp.window.float({ action = "toggle" }))
+hl.bind(M .. " + F",                  hl.dsp.window.fullscreen({ mode = "maximized" }))   -- whole screen and back (a snapped window returns to its zone)
 hl.bind(M .. " + SHIFT + F",          hl.dsp.window.fullscreen({ mode = "fullscreen" }))
 hl.bind(M .. " + P",                  run(scripts .. "display"))                    -- displays: extend / mirror / external / laptop
 
 for key, dir in pairs({ h = "left", j = "down", k = "up", l = "right" }) do
     hl.bind(M .. " + " .. key,           hl.dsp.focus({ direction = dir }))
-    hl.bind(M .. " + SHIFT + " .. key,   hl.dsp.window.move({ direction = dir }))
 end
--- Super + arrows snap the window (halves, corners, whole screen): snap.lua
+-- Super + Shift + H/J/K/L snap, Super + Alt + H/J/K/L resize, Super + Ctrl + 0 resets sizes: snap.lua
 
 hl.bind(M .. " + mouse:272", hl.dsp.window.drag(),   { mouse = true })
 hl.bind(M .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
@@ -271,8 +271,6 @@ hl.bind(M .. " + mouse_down", function() WS.step(1) end)
 hl.bind(M .. " + mouse_up",   function() WS.step(-1) end)
 hl.bind(M .. " + CTRL + H",          function() WS.step(-1) end)                         -- previous workspace
 hl.bind(M .. " + CTRL + L",          function() WS.step(1) end)                          -- next workspace (at most one past the last used)
-hl.bind(M .. " + ALT + H",           function() WS.swap(-1) end)                         -- move this workspace left (reorder)
-hl.bind(M .. " + ALT + L",           function() WS.swap(1) end)                          -- move this workspace right (reorder)
 hl.bind(M .. " + plus",               function() WS.insert(1) end)                        -- new empty workspace right after this one (the + key)
 hl.bind(M .. " + KP_Add",             function() WS.insert(1) end)                        -- (+ on a number pad)
 hl.bind(M .. " + CTRL + Q",           function() WS.remove() end)                         -- remove this workspace (windows → previous)

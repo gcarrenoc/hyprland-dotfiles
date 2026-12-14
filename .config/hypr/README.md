@@ -36,19 +36,19 @@ Hyprland 0.57. This is the only desktop now (GNOME was removed); the login scree
 |---|---|
 | `Super + Q` | Close window |
 | `Super + Shift + Q` | Quit the app, like Cmd + Q on a Mac: closes all its windows and stops it in the tray too (an app asking to save is left alone) |
-| `Super + ← / →` | Snap to the left / right half (in a corner: the same corner height, that side) |
-| `Super + ↑` | Whole screen, or one step up (half → its top corner; bottom corner → the half again) |
-| `Super + ↓` | One step down (top corner → the half again → its bottom corner → back with the others; whole screen → back), so Super + ← then ↓ = bottom-left |
+| `Super + Shift + H / L` | Snap to the left / right half (in a corner: the same corner height, that side) |
+| `Super + Shift + K` | Whole screen, or one step up (half → its top corner; bottom corner → the half again) |
+| `Super + Shift + J` | One step down (top corner → the half again → its bottom corner → back with the others; whole screen → back), so Super + Shift + H then J = bottom-left |
 | Drag a window to a screen edge | **Snap it, like Magnet:** left / right edge = half, corner = quarter, top = whole screen, bottom = a third (under the pointer). A preview shows where it goes. **The other windows re-fit into the space that's left.** Dragged away from its zone, a window joins the others again |
 | `Super + H / J / K / L` | Focus left / down / up / right |
-| `Super + Shift + H / J / K / L` | Move window left / down / up / right |
 | `Super + T` | Toggle floating / tiled |
+| `Super + F` | Whole screen (keeps the bar) and back, from anywhere: a snapped window returns to its zone |
 | `Super + Shift + F` | Real fullscreen |
 | `Super + P` | Displays: Extend · Mirror · External only · Laptop only (also pops up when you plug in a monitor / projector; unplug the last one and the laptop's screen comes back) |
 | `Super + left-drag` | Move window with the mouse (works on any window, also those without a title bar, like the terminal) |
 | Drag the gap between two windows | Resize: moves that divider, both sides follow (like split view on a Mac) |
 | `Super + right-drag` | Resize: the edges nearest the pointer follow it (floating windows: their own size) |
-| `Super + Ctrl + ← → ↑ ↓` | Resize from the keyboard (hold to repeat): ← → move the divider between left and right, ↑ ↓ the one across this side (a floating window: narrower / wider, shorter / taller) |
+| `Super + Alt + H / J / K / L` | Resize from the keyboard (hold to repeat): H L move the divider between left and right, K J the one across this side (a floating window: narrower / wider, shorter / taller) |
 | `Super + Ctrl + 0` | Reset sizes: this workspace's dividers back in the middle (snapped windows stay where they are) |
 
 ### Workspaces
@@ -58,7 +58,6 @@ Hyprland 0.57. This is the only desktop now (GNOME was removed); the login scree
 | `Super + 1 … 9, 0` | Go to workspace 1 … 10 (past the last one: a new workspace at the end) |
 | `Super + Shift + 1 … 9, 0` | Send window to workspace 1 … 10 (past the last one: one new workspace; stay here) |
 | `Super + Ctrl + H / L` | Previous / next workspace (next at the end = add a new one) |
-| `Super + Alt + H / L` | Move the whole current workspace left / right (reorder workspaces) |
 | `Super + +` | New empty workspace right after this one, and go there (on the last one: at the end) |
 | `Super + Ctrl + Q` | Remove the current workspace (its windows move to the previous one; the rest shift down) |
 | `Super + scroll` | Next / previous workspace (same rule) |
