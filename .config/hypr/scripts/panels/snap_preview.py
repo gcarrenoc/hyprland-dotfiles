@@ -4,6 +4,8 @@ Hyprland decides the zone (~/.config/hypr/snap.lua) and sends actions to bar-pan
   snap-preview (monitor name, x, y, width, height)   in logical px from the screen's top-left corner
   snap-hide
 One layer window per screen, made on first use. It never takes a click: its input region is empty.
+It's anchored to all four edges and placed with margins, so the compositor sizes it: moving from one zone
+to another just changes the margins (hiding and showing it again to resize made GTK log warnings).
 """
 import cairo
 
@@ -24,11 +26,11 @@ class Zone(Gtk.Window):
         Layer.set_namespace(self, "snap-preview")
         Layer.set_layer(self, Layer.Layer.TOP)
         Layer.set_monitor(self, monitor)
-        Layer.set_anchor(self, Layer.Edge.TOP, True)
-        Layer.set_anchor(self, Layer.Edge.LEFT, True)
+        for edge in (Layer.Edge.TOP, Layer.Edge.BOTTOM, Layer.Edge.LEFT, Layer.Edge.RIGHT):
+            Layer.set_anchor(self, edge, True)               # size = the screen minus the margins
         Layer.set_exclusive_zone(self, -1)                   # positions count from the screen's corner
         Layer.set_keyboard_mode(self, Layer.KeyboardMode.NONE)
-        self.inner = Gtk.Box(css_classes=["snapbox"])
+        self.inner = Gtk.Box(css_classes=["snapbox"], hexpand=True, vexpand=True)
         self.set_child(self.inner)
         self.connect("realize", lambda *_: self.click_through())
         self.connect("map", lambda *_: self.click_through())
@@ -39,12 +41,13 @@ class Zone(Gtk.Window):
             surface.set_input_region(cairo.Region())
 
     def show_at(self, x, y, w, h):
-        self.set_visible(False)                              # a shown layer window doesn't shrink
+        screen = self.mon.get_geometry()                     # logical px, like x / y / w / h
         Layer.set_margin(self, Layer.Edge.LEFT, max(0, x))
         Layer.set_margin(self, Layer.Edge.TOP, max(0, y))
-        self.inner.set_size_request(max(1, w), max(1, h))
-        self.set_default_size(max(1, w), max(1, h))
-        self.set_visible(True)
+        Layer.set_margin(self, Layer.Edge.RIGHT, max(0, screen.width - x - w))
+        Layer.set_margin(self, Layer.Edge.BOTTOM, max(0, screen.height - y - h))
+        if not self.get_visible():
+            self.set_visible(True)
 
 
 class SnapPreview:

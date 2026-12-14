@@ -32,7 +32,7 @@
       "class<org.gnome.Nautilus>": "<span alpha='85%'> <span font_family='Font Awesome 7 Free Solid' size='13087' rise='-409'></span></span>",
       "class<org.pwmt.zathura|org.gnome.Papers>": "<span alpha='85%'> <span font_family='Font Awesome 7 Free Solid' size='13087' rise='460'></span></span>",
       "class<discord|vesktop>": "<span alpha='85%'> <span font_family='Font Awesome 7 Brands' size='13087'></span></span>",
-      "class<com.rtosta.zapzap>": "<span alpha='85%'> <span font_family='Font Awesome 7 Brands' size='13087'></span></span>",
+      "class<chrome-web.whatsapp.com__-Profile_1>": "<span alpha='85%'> <span font_family='Font Awesome 7 Brands' size='13087'></span></span>",
       "class<mpv>": "<span alpha='85%'> <span font_family='PaperMono Nerd Font' size='12672' rise='409' letter_spacing='4993' weight='normal'></span></span>",
       "class<com.stremio.Stremio|stremio|showtime|org.gnome.Showtime>": "<span alpha='85%'> <span font_family='Font Awesome 7 Free Solid' size='13087'></span></span>",
       "class<spotify|Spotify>": "<span alpha='85%'> <span font_family='Font Awesome 7 Brands' size='13087'></span></span>",

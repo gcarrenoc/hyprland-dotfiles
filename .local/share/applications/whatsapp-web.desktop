@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=WhatsApp
+GenericName=Messages
+Comment=WhatsApp Web (personal Chrome profile) in its own window; shares Chrome's engine
+Exec=google-chrome-stable --profile-directory="Profile 1" --app=https://web.whatsapp.com/
+Icon=whatsapp
+StartupWMClass=chrome-web.whatsapp.com__-Profile_1
+Categories=Network;InstantMessaging;Chat;
+Keywords=chat;mensajes;wa;
+StartupNotify=true
