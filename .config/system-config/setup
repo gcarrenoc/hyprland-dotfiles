@@ -3,9 +3,11 @@
 #   1. git clone --bare https://github.com/gcarrenoc/hyprland-dotfiles.git ~/.dotfiles
 #   2. git --git-dir=$HOME/.dotfiles --work-tree=$HOME checkout
 #   3. ~/.config/system-config/setup
-# Not included (do by hand): disk encryption, boot entries (~/.config/refind: its PARTUUID and
-# resume_offset belong to one disk), the hibernation swap file, AUR packages
-# (packages/aur.txt: review each PKGBUILD), signing in to apps.
+# Not included (do by hand): disk encryption, boot entries and /etc/kernel/cmdline (they name THIS
+# laptop's disk: PARTUUID, resume_offset; without the file mkinitcpio uses the running kernel's own
+# options, which is right), the hibernation swap file, AUR packages (packages/aur.txt: review each
+# PKGBUILD), the Todoist AppImage (see ~/.config/dotfiles/components), signing in to apps.
+# Until hibernation is set up, sleep simply stays sleep (mac-sleep falls back by itself).
 set -euo pipefail
 DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 ask() { local a; read -rp "$1 [y/N] " a; [[ ${a,,} == y ]]; }
@@ -21,18 +23,32 @@ if [[ -s $DIR/packages/flatpak.txt ]] && ask "Install the Flatpak apps?"; then
   flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
   xargs -r flatpak install -y flathub < "$DIR/packages/flatpak.txt"
 fi
-if ask "Copy the system files to /etc (login screen, keyboard, mirrors, swap, firewall)?"; then
-  sudo cp -rv --no-preserve=ownership "$DIR/etc/." /etc/        # not mkinitcpio.conf's image: run  sudo mkinitcpio -P
+if ask "Copy the system files to /etc (login screen, keyboard, mirrors, swap, firewall, sleep)?"; then
+  # everything but etc/kernel (this laptop's disk) — see the top of this file
+  (cd "$DIR/etc" && find . -type f ! -path './kernel/*' -print0) |
+    while IFS= read -r -d '' f; do sudo install -D -m 644 "$DIR/etc/$f" "/etc/${f#./}"; echo "  /etc/${f#./}"; done
+  # what the /etc files rely on: the boot screen theme and the Mac-style sleep script
+  sudo install -D -m 644 "$DIR/usr/share/plymouth/themes/circle/circle.plymouth" /usr/share/plymouth/themes/circle/circle.plymouth
+  sudo install -D -m 755 "$DIR/usr/local/bin/mac-sleep" /usr/local/bin/mac-sleep
+  sudo systemctl daemon-reload
   sudo systemctl enable --now nftables.service
+  echo "  then rebuild the boot images:  sudo mkinitcpio -P"
+fi
+if [[ -f $DIR/usr/lib/systemd/system-sleep/one-password ]] &&
+   ask "One password after hibernating? Only if the disk ALWAYS asks for its password (no TPM / key file)"; then
+  sudo install -D -m 755 "$DIR/usr/lib/systemd/system-sleep/one-password" /usr/lib/systemd/system-sleep/one-password
+fi
+if [[ -f $DIR/usr/lib/systemd/system-sleep/boot-esp ]] && ask "Windows on the same disk (dual boot)?"; then
+  sudo install -D -m 755 "$DIR/usr/lib/systemd/system-sleep/boot-esp" /usr/lib/systemd/system-sleep/boot-esp
 fi
 if ask "Enable the desktop services and timers?"; then
   systemctl --user daemon-reload
   systemctl --user enable waybar spotlight bar-panels hyprpaper hypridle hyprsunset \
     clipboard-history@text clipboard-history@image \
-    nightlight-auto.timer power-watch.timer claude-desktop-update.timer vscode-update.timer
+    nightlight-auto.timer power-watch.timer
 fi
-if ask "Download Claude Desktop and VS Code (verified)?"; then
-  "$HOME/.local/bin/claude-desktop-update"; "$HOME/.local/bin/vscode-update"
+if ask "Download Claude Desktop, VS Code, MDHero and pandoc (verified)?"; then
+  "$HOME/.local/bin/appup" || true                      # later updates: run  appup  yourself
 fi
 echo
 echo "AUR packages to review and install by hand:"; sed 's/^/  /' "$DIR/packages/aur.txt"
