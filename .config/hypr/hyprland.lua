@@ -200,7 +200,7 @@ local M = "SUPER"
 local function run(cmd) return hl.dsp.exec_cmd(cmd) end
 
 -- Apps
-hl.bind(M .. " + Return",             run(terminal))
+hl.bind(M .. " + T",                  run(terminal))                              -- like Pop!_OS (Super + Enter = adjustment mode: snap.lua)
 hl.bind("ALT + Return",               run(terminal .. " --class fly-term"))          -- floating terminal
 hl.bind(M .. " + Tab",                run(scripts .. "windows"))                    -- window switcher (recent first)
 hl.bind(M .. " + Space",              run(scripts .. "spotlight-toggle"))                  -- Spotlight: apps + files (↵ open / go to app, ⇧↵ new window / show in folder, ⌃↵ inside documents)
@@ -211,15 +211,17 @@ hl.bind(M .. " + I",                  run(scripts .. "keybinds"))               
 -- Windows
 hl.bind(M .. " + Q",                  hl.dsp.window.close())
 hl.bind(M .. " + SHIFT + Q",          run(scripts .. "quit-app"))                   -- quit the app: all its windows + tray (like Cmd+Q)
-hl.bind(M .. " + T",                  hl.dsp.window.float({ action = "toggle" }))
-hl.bind(M .. " + F",                  hl.dsp.window.fullscreen({ mode = "maximized" }))   -- whole screen and back (a snapped window returns to its zone)
+hl.bind(M .. " + G",                  hl.dsp.window.float({ action = "toggle" }))   -- float / tile, like Pop!_OS
+hl.bind(M .. " + M",                  hl.dsp.window.fullscreen({ mode = "maximized" }))   -- maximize and back, like Pop!_OS (a snapped window returns to its zone)
 hl.bind(M .. " + SHIFT + F",          hl.dsp.window.fullscreen({ mode = "fullscreen" }))
 hl.bind(M .. " + P",                  run(scripts .. "display"))                    -- displays: extend / mirror / external / laptop
 
 for key, dir in pairs({ h = "left", j = "down", k = "up", l = "right" }) do
     hl.bind(M .. " + " .. key,           hl.dsp.focus({ direction = dir }))
 end
--- Super + Shift + H/J/K/L snap, Super + Alt + H/J/K/L resize, Super + Ctrl + 0 resets sizes: snap.lua
+-- Super + Enter (adjustment mode), Super + Ctrl + ←/→ (snap), Super + O (orientation): snap.lua
+hl.bind(M .. " + SHIFT + H",          function() WS.carry(-1) end)                        -- window to the previous workspace
+hl.bind(M .. " + SHIFT + L",          function() WS.carry(1) end)                         -- window to the next workspace
 
 hl.bind(M .. " + mouse:272", hl.dsp.window.drag(),   { mouse = true })
 hl.bind(M .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })

@@ -11,20 +11,28 @@
 -- Dragged away from its zone, a window joins the others again. An edge shared with another screen
 -- isn't a zone.
 --
--- Keys, like Windows: Super + Shift + H / L = left / right half (in a quarter: same height, that side) ·
--- Super + Shift + K = whole screen; from a half: its top quarter; from a bottom quarter: the half again ·
--- Super + Shift + J = from a top quarter: the half again; from a half: its bottom quarter; from a bottom quarter
--- or the whole screen: back to how it was (with the others again, or floating if it was).
---
+-- Keys, like Pop!_OS 22.04 (bound at the end of this file and in hyprland.lua):
+--   Super + Enter          adjustment mode for the focused window:
+--                            H J K L / arrows      move it: halves, then corners (as the snap zones)
+--                            Shift + direction     resize (moves the dividers; hold to repeat)
+--                            Ctrl + direction      swap with the window that way
+--                            0                     sizes back to the middle
+--                            Enter / Esc           done / undo everything since Super + Enter
+--                          The window gets a white border and the others dim while it's on. It finishes
+--                          by itself after 10 s without a key (its keys are taken meanwhile).
+--   Super + Ctrl + ← / →   snap to the left / right half
+--   Super + O              side by side ↔ stacked (windows that aren't snapped, this workspace)
+--   Super + M (hyprland.lua) maximize and back; Super + G float
+
 -- The tiling itself is a Lua layout, "lua:snap" (S.recalculate below): Hyprland gives it the usable
 -- area and the tiled windows, it says where each goes (Hyprland adds the gaps and borders).
 -- Windows without a zone split the free space in halves, newest last, along the longer side.
 --
 -- Resizing: each workspace has dividers — one between the left and right side, one across each side.
 -- Drag the gap between two tiled windows to move that divider, or Super + right-drag a window (the
--- edges nearest the pointer follow it), or Super + Alt + H / J / K / L: H L move the divider between left
--- and right, K J the one across the focused window's side (a floating window just gets narrower / wider,
--- shorter / taller). Super + Ctrl + 0 puts this workspace's dividers back in the middle.
+-- edges nearest the pointer follow it), or Shift + direction in adjustment mode: left / right move the
+-- divider between the sides, up / down the one across the focused window's side (a floating window: narrower / wider,
+-- shorter / taller). 0 in adjustment mode puts this workspace's dividers back in the middle.
 -- Halves and corners, snapped or not, follow the dividers.
 -- (Hyprland's own resize does nothing for a Lua layout: it doesn't tell the layout the new size.)
 --
@@ -43,7 +51,10 @@ local MAX_DRAG = 60000 -- ms: a lost "button up" can't keep the timer going long
 local GRAB   = 10     -- px either side of a divider that grab it (the gap between two windows)
 local NEAR   = 12     -- px: a window edge this close to a divider sits on it (gap 3 + border 3, rounded up)
 local MIN_RATIO, MAX_RATIO = 0.15, 0.85   -- dividers never leave less than this to a side
-local STEP   = 0.025  -- how far one Super + Alt + H/J/K/L moves a divider
+local STEP   = 0.025  -- how far one Shift + direction (adjustment mode) moves a divider
+local ADJUST_IDLE = 10000 -- ms without a key before adjustment mode finishes by itself
+local HIGHLIGHT = "rgba(ffffffff)"        -- the adjusted window's border
+local DIM = 0.35                          -- how much the other windows dim meanwhile
 local FLOAT_STEP = 40 -- px: the same keys on a floating window
 
 -- name → fraction of the usable area: x, y, w, h
@@ -84,6 +95,7 @@ end
 local zones = {}      -- address → { zone = name, seq = n }: where a tiled window is snapped
 local saved = {}      -- address → where a FLOATING window was before its snap (to put it back)
 local seq = 0
+local stacked = {}    -- workspace key → true: its windows that aren't snapped start stacked (Super + O)
 local drag            -- the drag being watched (nil when the button is up)
 
 local function v2(t)                        -- Hyprland gives {x=,y=} or {width=,height=} or {1,2}
@@ -354,7 +366,7 @@ end
 -- n windows in rect r: each next one splits what's left, along the longer side. Which side is longer
 -- is decided as if the dividers were in the middle, so moving a divider never flips side-by-side
 -- windows into stacked ones (or back).
-local function halves(rect, n, A, r)
+local function halves(rect, n, A, r, flip)
     local out, cur = {}, { x = rect.x, y = rect.y, w = rect.w, h = rect.h }
     local even = { x = rect.x, y = rect.y, w = rect.w, h = rect.h }   -- the same piece with dividers at 50 %
     if r ~= DEFAULT then
@@ -368,8 +380,9 @@ local function halves(rect, n, A, r)
         local y1, y2 = map(rect.y, A.y, A.h, side), map(rect.y + rect.h, A.y, A.h, side)
         even = { x = x1, y = y1, w = x2 - x1, h = y2 - y1 }
     end
-    for _ = 1, n - 1 do
+    for i = 1, n - 1 do
         local wide = even.w >= even.h
+        if flip and i == 1 then wide = not wide end                       -- Super + O
         if wide then even = { x = even.x + even.w / 2, y = even.y, w = even.w / 2, h = even.h }
         else even = { x = even.x, y = even.y + even.h / 2, w = even.w, h = even.h / 2 } end
         local c = cut_at(cur, wide, A, r)
@@ -390,6 +403,7 @@ end
 function S.plan(A, targets)
     local first = targets[1] and targets[1].window
     local r = dividers(ws_key(first and first.workspace))
+    local flip = stacked[ws_key(first and first.workspace)] or false
     local snapped, rest = {}, {}
     for _, t in ipairs(targets) do
         local a = t.window and t.window.address
@@ -443,7 +457,7 @@ function S.plan(A, targets)
     local i = 1
     for _, b in ipairs(by_size) do
         if b.n > 0 then
-            for _, piece in ipairs(halves(b.h, b.n, A, r)) do
+            for _, piece in ipairs(halves(b.h, b.n, A, r, flip)) do
                 plan[#plan + 1] = { t = rest[i], r = piece }
                 i = i + 1
             end
@@ -600,7 +614,7 @@ function S.nudge(dir, w)
     refresh(w)
 end
 
--- Super + Ctrl + 0: this workspace's dividers back in the middle (snapped windows keep their zone)
+-- 0 in adjustment mode: this workspace's dividers back in the middle (snapped windows keep their zone)
 function S.reset(w)
     w = w or hl.get_active_window()
     local ws = w and w.workspace or hl.get_active_workspace()
@@ -610,6 +624,157 @@ function S.reset(w)
     local first = tiled_on(ws_selector(ws))[1]
     if first then refresh(first) end
 end
+
+-- Super + O: windows that aren't snapped go side by side ↔ stacked, on this workspace
+function S.toggle_split(w)
+    w = w or hl.get_active_window()
+    local ws = w and w.workspace or hl.get_active_workspace()
+    local id = ws_key(ws)
+    if not id then return end
+    stacked[id] = not stacked[id] or nil
+    local first = tiled_on(ws_selector(ws))[1]
+    if first then refresh(first) end
+end
+
+-- the tiled window next to w in direction dir (nearest centre that way), or nil
+local function neighbour(w, dir)
+    local x1, y1, x2, y2 = edges(w)
+    local cx, cy = (x1 + x2) / 2, (y1 + y2) / 2
+    local best, best_d
+    for _, o in ipairs(tiled_on(ws_selector(w.workspace))) do
+        if o.address ~= w.address then
+            local a1, b1, a2, b2 = edges(o)
+            local ox, oy = (a1 + a2) / 2, (b1 + b2) / 2
+            local dx, dy = ox - cx, oy - cy
+            local ahead = (dir == "left" and dx < -1) or (dir == "right" and dx > 1)
+                       or (dir == "up" and dy < -1) or (dir == "down" and dy > 1)
+            local d = dx * dx + dy * dy
+            if ahead and (not best_d or d < best_d) then best, best_d = o, d end
+        end
+    end
+    return best
+end
+
+-- Ctrl + direction in adjustment mode: w and its neighbour change places
+function S.swap(dir, w)
+    w = w or hl.get_active_window()
+    if not w or w.floating then return nil end
+    local o = neighbour(w, dir)
+    if not o then return nil end
+    local za, zb = zones[w.address], zones[o.address]
+    if za or zb then
+        zones[w.address], zones[o.address] = zb, za                    -- snapped: trade zones
+    else
+        run(hl.dsp.window.move({ direction = dir, window = sel(w) }))   -- not snapped: trade places in the order
+    end
+    refresh(w)
+    return o
+end
+
+-- ── adjustment mode (Super + Enter), like Pop!_OS ────────────────────────────────────────────────
+local adjust                                  -- { id, ratios, stacked, wins = address → state, moves, timer, dim }
+
+-- the focused window is the one being adjusted: white border, the rest dimmed; then back to the theme
+local function highlight(on)
+    if on then
+        local before = { hl.get_config("decoration.dim_inactive"), hl.get_config("decoration.dim_strength") }
+        hl.config({ general = { col = { active_border = HIGHLIGHT } },
+                    decoration = { dim_inactive = true, dim_strength = DIM } })
+        return before
+    end
+    if Borders then
+        Borders(true)                                                  -- hyprland.lua: the theme's border colours
+    else
+        local ok, C = pcall(dofile, os.getenv("HOME") .. "/.config/hypr/colors.lua")
+        if ok and C then hl.config({ general = { col = { active_border = { colors = C.active, angle = 45 } } } }) end
+    end
+end
+
+local function window_state(w)
+    local x, y = v2(w.at)
+    local ww, wh = v2(w.size)
+    return { zone = zones[w.address], floating = w.floating, x = x, y = y, w = ww, h = wh }
+end
+
+local function adjust_finish(cancel)
+    local a = adjust
+    if not a then return end
+    adjust = nil
+    run(hl.dsp.submap("reset"))
+    if a.timer then a.timer:set_enabled(false) end
+    highlight(false)
+    hl.config({ decoration = { dim_inactive = a.dim[1] == true, dim_strength = tonumber(a.dim[2]) or 0.5 } })
+    if not cancel then return end
+    ratios[a.id], stacked[a.id] = a.ratios, a.stacked                 -- undo: dividers, orientation…
+    local any
+    for addr, s in pairs(a.wins) do                                    -- …and each window's zone / floating
+        local w = hl.get_window("address:" .. addr)
+        if w then
+            zones[addr] = s.zone
+            if s.floating and not w.floating then
+                run(hl.dsp.window.float({ action = "enable", window = sel(w) }))
+                run(hl.dsp.window.resize({ x = s.w, y = s.h, window = sel(w) }))
+                run(hl.dsp.window.move({ x = s.x, y = s.y, window = sel(w) }))
+            elseif not s.floating and w.floating then
+                run(hl.dsp.window.float({ action = "disable", window = sel(w) }))
+            end
+            if (w.fullscreen or 0) == 1 then run(hl.dsp.window.fullscreen({ mode = "maximized", window = sel(w) })) end
+            if not s.floating then any = w end
+        end
+    end
+    for i = #a.moves, 1, -1 do                                         -- swaps of unsnapped windows, backwards
+        local m = a.moves[i]
+        local w = hl.get_window("address:" .. m.addr)
+        if w then run(hl.dsp.window.move({ direction = m.back, window = sel(w) })) end
+    end
+    if any then refresh(any) end
+end
+
+S.adjust_finish = adjust_finish             -- for tests (Enter = false, Esc = true)
+
+local function adjust_key(action)
+    return function()
+        if not adjust then return end
+        adjust.timer:set_timeout(ADJUST_IDLE)                          -- a key: 10 s more
+        local w = hl.get_active_window()
+        if w then action(w) end
+    end
+end
+
+function S.adjust_begin(w)                    -- w: for tests; the keys use the focused window
+    w = w or hl.get_active_window()
+    if not w or adjust then return end
+    local ws = w.workspace
+    local id = ws_key(ws)
+    if not id then return end
+    local copy = ratios[id] and { x = ratios[id].x, yl = ratios[id].yl, yr = ratios[id].yr } or nil
+    adjust = { id = id, ratios = copy, stacked = stacked[id], wins = {}, moves = {} }
+    for _, o in ipairs(hl.get_workspace_windows(ws_selector(ws)) or {}) do adjust.wins[o.address] = window_state(o) end
+    adjust.timer = hl.timer(function() adjust_finish(false) end, { timeout = ADJUST_IDLE, type = "oneshot" })
+    adjust.dim = highlight(true)
+    run(hl.dsp.submap("adjust"))
+end
+
+hl.define_submap("adjust", function()
+    local back = { left = "right", right = "left", up = "down", down = "up" }
+    for _, k in ipairs({ { "h", "left" }, { "j", "down" }, { "k", "up" }, { "l", "right" },
+                         { "left", "left" }, { "down", "down" }, { "up", "up" }, { "right", "right" } }) do
+        local key, dir = k[1], k[2]
+        hl.bind(key, adjust_key(function(w) S.arrow(dir, w) end))
+        hl.bind("SHIFT + " .. key, adjust_key(function(w) S.nudge(dir, w) end), { repeating = true })
+        hl.bind("CTRL + " .. key, adjust_key(function(w)
+            local was_snapped = zones[w.address]
+            local o = S.swap(dir, w)
+            if o and not was_snapped and not zones[o.address] then
+                adjust.moves[#adjust.moves + 1] = { addr = w.address, back = back[dir] }
+            end
+        end))
+    end
+    hl.bind("0", adjust_key(function(w) S.reset(w) end))
+    hl.bind("Return", function() adjust_finish(false) end)
+    hl.bind("KP_Enter", function() adjust_finish(false) end)
+    hl.bind("Escape", function() adjust_finish(true) end)
+end)
 
 local function watch()
     if not drag then return end
@@ -703,10 +868,10 @@ end
 
 hl.on("window.destroy", function(w) if w and w.address then zones[w.address], saved[w.address] = nil, nil end end)
 
-for letter, dir in pairs({ H = "left", J = "down", K = "up", L = "right" }) do
-    hl.bind("SUPER + SHIFT + " .. letter, function() S.arrow(dir) end)                    -- snap
-    hl.bind("SUPER + ALT + " .. letter, function() S.nudge(dir) end, { repeating = true }) -- resize
-end
-hl.bind("SUPER + CTRL + 0", function() S.reset() end)
+hl.bind("SUPER + Return", function() S.adjust_begin() end)
+hl.bind("SUPER + KP_Enter", function() S.adjust_begin() end)
+hl.bind("SUPER + CTRL + left", function() local w = hl.get_active_window(); if w then S.place(w, "left") end end)
+hl.bind("SUPER + CTRL + right", function() local w = hl.get_active_window(); if w then S.place(w, "right") end end)
+hl.bind("SUPER + O", function() S.toggle_split() end)
 
 return S

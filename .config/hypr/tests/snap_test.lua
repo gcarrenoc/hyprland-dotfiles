@@ -4,10 +4,10 @@
 local noop = function() return {} end
 local anything = setmetatable({}, { __index = function() return noop end })
 hl = {
-    dispatch = noop, bind = noop, on = noop, config = noop, exec_cmd = noop, timer = noop,
+    dispatch = noop, bind = noop, on = noop, config = noop, exec_cmd = noop, timer = noop, define_submap = noop,
     layout = { register = noop }, get_config = function() return 3 end,
     get_active_window = function() return nil end, get_active_workspace = function() return nil end,
-    get_workspace_windows = function() return {} end,
+    get_workspace_windows = function() return SHOWN or {} end,   -- the test sets SHOWN when it needs it
     dsp = setmetatable({ window = anything }, { __index = function() return noop end }),
 }
 local S = dofile(os.getenv("HOME") .. "/.config/hypr/snap.lua")
@@ -109,6 +109,25 @@ S.arrow("up", win("a")); assert(S.zone_of(win("a")) == "tl")
 S.arrow("down", win("a")); assert(S.zone_of(win("a")) == "left")
 S.arrow("down", win("a")); assert(S.zone_of(win("a")) == "bl")
 S.arrow("down", win("a")); assert(S.zone_of(win("a")) == nil)
+passed = passed + 1
+
+-- Super + O: windows that aren't snapped go stacked, and back
+reset()
+S.toggle_split(win("a"))
+expect("Super + O: stacked", plan({ "a", "b" }), { a = { L, T, R, H }, b = { L, H, R, B } })
+S.toggle_split(win("a"))
+expect("Super + O again: side by side", plan({ "a", "b" }), { a = { L, T, M, B }, b = { M, T, R, B } })
+
+-- Ctrl + direction in adjustment mode: a snapped window trades zones with its neighbour
+reset()
+S.place(win("a"), "left")
+win("a").at, win("a").size = { 8, 43 }, { 754, 909 }
+win("b").at, win("b").size = { 774, 43 }, { 754, 909 }
+SHOWN = { win("a"), win("b") }
+assert(S.swap("right", win("a")) == win("b"), "the neighbour to the right is b")
+assert(S.zone_of(win("b")) == "left" and S.zone_of(win("a")) == nil, "b took a's zone")
+assert(S.swap("left", win("a")) == nil, "nothing to the left of a")
+SHOWN = nil
 passed = passed + 1
 
 io.write(failed == 0 and string.format("%d tests passed\n", passed) or string.format("%d failed, %d passed\n", failed, passed))

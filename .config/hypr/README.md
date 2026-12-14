@@ -11,7 +11,7 @@ Hyprland 0.57. This is the only desktop now (GNOME was removed); the login scree
 
 | Keys | Action |
 |---|---|
-| `Super + Return` | Terminal (Alacritty + tmux) |
+| `Super + T` | Terminal (Alacritty + tmux) |
 | `Alt + Return` | Floating terminal |
 | `Super + Tab` | Window switcher: most recent first, previous window pre-selected (`Super + Tab` → `Enter` flips back) |
 | `Super + Space` | **Spotlight** (opens as a search bar; type and the rest unfolds, or press `↓` for apps and recent files; wildcards find files: `*.pdf`, `week_?.ipynb`, `*report*`, `calculus *.pdf`, `inf285/*.ipynb`; results update as you type, in sections): **Top Hit** (a calculation like `100-36` or `5 km to mi`, else what you picked before for a similar search — it learns — else the best match) · **Applications** (also found by what they do, e.g. "browser") · **System** (lock, sleep, restart, shut down, log out, Wi-Fi, Bluetooth, Night Light, Do Not Disturb, Keep Awake, power mode, screenshot, empty trash, displays, notifications, clipboard, shortcuts) · **Documents · Folders · Images · Files** · **Search** the web / inside documents. **Quick Look** on the right: PDF first page, images, text, folder contents, details. **Enter** = open / go to the app / copy the result / run the action (restart, shut down, log out and empty trash ask for a second Enter) · **Shift + Enter** = app: new window · file: show in folder · **Ctrl + Enter** = search inside documents · **Esc** or Super + Space again closes |
@@ -36,26 +36,25 @@ Hyprland 0.57. This is the only desktop now (GNOME was removed); the login scree
 |---|---|
 | `Super + Q` | Close window |
 | `Super + Shift + Q` | Quit the app, like Cmd + Q on a Mac: closes all its windows and stops it in the tray too (an app asking to save is left alone) |
-| `Super + Shift + H / L` | Snap to the left / right half (in a corner: the same corner height, that side) |
-| `Super + Shift + K` | Whole screen, or one step up (half → its top corner; bottom corner → the half again) |
-| `Super + Shift + J` | One step down (top corner → the half again → its bottom corner → back with the others; whole screen → back), so Super + Shift + H then J = bottom-left |
+| `Super + Enter` | **Adjustment mode**, like Pop!_OS (the window gets a white border, the others dim): `H J K L` / arrows move the window (halves, then corners) · `Shift` + direction resizes · `Ctrl` + direction swaps with the neighbour · `0` resets sizes · `Enter` done · `Esc` undo. Finishes by itself after 10 s without a key |
+| `Super + Ctrl + ← / →` | Snap to the left / right half |
+| `Super + O` | Side by side ↔ stacked (windows that aren't snapped, this workspace) |
 | Drag a window to a screen edge | **Snap it, like Magnet:** left / right edge = half, corner = quarter, top = whole screen, bottom = a third (under the pointer). A preview shows where it goes. **The other windows re-fit into the space that's left.** Dragged away from its zone, a window joins the others again |
 | `Super + H / J / K / L` | Focus left / down / up / right |
-| `Super + T` | Toggle floating / tiled |
-| `Super + F` | Whole screen (keeps the bar) and back, from anywhere: a snapped window returns to its zone |
+| `Super + G` | Float / tile |
+| `Super + M` | Maximize (keeps the bar) and back, from anywhere: a snapped window returns to its zone |
 | `Super + Shift + F` | Real fullscreen |
 | `Super + P` | Displays: Extend · Mirror · External only · Laptop only (also pops up when you plug in a monitor / projector; unplug the last one and the laptop's screen comes back) |
 | `Super + left-drag` | Move window with the mouse (works on any window, also those without a title bar, like the terminal) |
 | Drag the gap between two windows | Resize: moves that divider, both sides follow (like split view on a Mac) |
 | `Super + right-drag` | Resize: the edges nearest the pointer follow it (floating windows: their own size) |
-| `Super + Alt + H / J / K / L` | Resize from the keyboard (hold to repeat): H L move the divider between left and right, K J the one across this side (a floating window: narrower / wider, shorter / taller) |
-| `Super + Ctrl + 0` | Reset sizes: this workspace's dividers back in the middle (snapped windows stay where they are) |
 
 ### Workspaces
 
 | Keys | Action |
 |---|---|
 | `Super + 1 … 9, 0` | Go to workspace 1 … 10 (past the last one: a new workspace at the end) |
+| `Super + Shift + H / L` | Send the window to the previous / next workspace |
 | `Super + Shift + 1 … 9, 0` | Send window to workspace 1 … 10 (past the last one: one new workspace; stay here) |
 | `Super + Ctrl + H / L` | Previous / next workspace (next at the end = add a new one) |
 | `Super + +` | New empty workspace right after this one, and go there (on the last one: at the end) |
