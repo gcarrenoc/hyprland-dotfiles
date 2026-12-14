@@ -24,36 +24,47 @@
 -- Drag the gap between two tiled windows to move that divider, or Super + right-drag a window (the
 -- edges nearest the pointer follow it), or Super + Alt + H / J / K / L: H L move the divider between left
 -- and right, K J the one across the focused window's side (a floating window just gets narrower / wider,
--- shorter / taller). Super + Ctrl + 0 puts this workspace's dividers back in the middle. Halves and corners, snapped or not, follow the dividers.
+-- shorter / taller). Super + Ctrl + 0 puts this workspace's dividers back in the middle.
+-- Halves and corners, snapped or not, follow the dividers.
 -- (Hyprland's own resize does nothing for a Lua layout: it doesn't tell the layout the new size.)
 --
 -- Hyprland has no "window is being dragged" event: while the left button is down (the press/release
 -- binds in hyprland.lua call S.press / S.release) a timer watches the focused window; if it moves
 -- with the pointer, keeping its size, it's being dragged.
+--
+-- Tests: lua ~/.config/hypr/tests/snap_test.lua (the layout logic, without Hyprland).
 
 local S = {}
 local EDGE   = 8      -- logical px from the screen edge that count as "at the edge"
 local CORNER = 80     -- px along an edge, from a corner, that count as that corner
 local TICK   = 30     -- ms between looks while the button is down
+local DROP_DELAY = 40 -- ms after the button is up: Hyprland finishes its own drop first
+local MAX_DRAG = 60000 -- ms: a lost "button up" can't keep the timer going longer
+local GRAB   = 10     -- px either side of a divider that grab it (the gap between two windows)
+local NEAR   = 12     -- px: a window edge this close to a divider sits on it (gap 3 + border 3, rounded up)
+local MIN_RATIO, MAX_RATIO = 0.15, 0.85   -- dividers never leave less than this to a side
+local STEP   = 0.025  -- how far one Super + Alt + H/J/K/L moves a divider
+local FLOAT_STEP = 40 -- px: the same keys on a floating window
 
 -- name → fraction of the usable area: x, y, w, h
 local ZONES = {
     left  = { 0, 0, 1/2, 1 },   right  = { 1/2, 0, 1/2, 1 },
-    top   = { 0, 0, 1, 1/2 },   bottom = { 0, 1/2, 1, 1/2 },
     max   = { 0, 0, 1, 1 },
     tl = { 0, 0, 1/2, 1/2 }, tr = { 1/2, 0, 1/2, 1/2 }, bl = { 0, 1/2, 1/2, 1/2 }, br = { 1/2, 1/2, 1/2, 1/2 },
     third1 = { 0, 0, 1/3, 1 }, third2 = { 1/3, 0, 1/3, 1 }, third3 = { 2/3, 0, 1/3, 1 },
-    twothirds1 = { 0, 0, 2/3, 1 }, twothirds2 = { 1/3, 0, 2/3, 1 },
 }
 
 -- dividers per workspace: x = left | right, yl / yr = top | bottom on the left / right side
 local ratios = {}
 local DEFAULT = { x = 0.5, yl = 0.5, yr = 0.5 }
-local function key(ws) return ws and (ws.id or ws.name) or nil end   -- named workspaces have no number
-S.key = key
-local function R(id)
-    if not id then return DEFAULT end
-    ratios[id] = ratios[id] or { x = 0.5, yl = 0.5, yr = 0.5 }
+-- named workspaces have no number: key them by name, and select them as "name:…"
+local function ws_key(ws) return ws and (ws.id or ws.name) or nil end
+local function ws_selector(ws) return ws and (ws.id or ("name:" .. tostring(ws.name))) or nil end
+S.ws_key = ws_key
+
+local function dividers(id) return ratios[id] or DEFAULT end   -- to read
+local function dividers_rw(id)                                 -- to change
+    ratios[id] = ratios[id] or { x = DEFAULT.x, yl = DEFAULT.yl, yr = DEFAULT.yr }
     return ratios[id]
 end
 S.ratios = ratios
@@ -75,13 +86,13 @@ local saved = {}      -- address → where a FLOATING window was before its snap
 local seq = 0
 local drag            -- the drag being watched (nil when the button is up)
 
-local function v2(t, a, b)                  -- Hyprland gives {x=,y=} or {width=,height=} or {1,2}
+local function v2(t)                        -- Hyprland gives {x=,y=} or {width=,height=} or {1,2}
     if type(t) ~= "table" then return 0, 0 end
     return t.x or t.width or t[1] or 0, t.y or t.height or t[2] or 0
 end
 
-local function gaps(key)
-    local g = hl.get_config(key)
+local function gaps(option)
+    local g = hl.get_config(option)
     if type(g) == "table" then return g end
     g = tonumber(g) or 0
     return { top = g, right = g, bottom = g, left = g }
@@ -107,7 +118,7 @@ end
 
 -- the window's box for a zone: same gaps between snapped windows as between tiled ones
 local function box(m, zone)
-    local f = frac(zone, ratios[key(m.active_workspace)] or DEFAULT)
+    local f = frac(zone, dividers(ws_key(m.active_workspace)))
     local ax, ay, aw, ah = area(m)
     local gi = gaps("general.gaps_in")
     local b = tonumber(hl.get_config("general.border_size")) or 0
@@ -165,13 +176,14 @@ end
 S.zone_at = zone_at
 
 local function run(d) hl.dispatch(d) end
+local function shell_quote(s) return "'" .. tostring(s):gsub("'", "'\\''") .. "'" end
 local function sel(w) return "address:" .. w.address end
 
 -- show / hide the preview (bar-panels draws it)
 local function preview(m, zone)
     local cmd = "gdbus call --session --dest local.BarPanels --object-path /local/BarPanels "
         .. "--method org.freedesktop.Application.ActivateAction "
-    if zone then
+    if zone and m.name:match("^[%w%-]+$") then                     -- connector names: eDP-1, HDMI-A-1…
         local _, _, _, _, x, y, w, h = box(m, zone)
         local mx, my = bounds(m)
         cmd = cmd .. string.format("snap-preview \"[<('%s', %d, %d, %d, %d)>]\" '{}'", m.name,
@@ -236,7 +248,6 @@ local ARROWS = {
     up    = { left = "tl", right = "tr", bl = "left", br = "right", tl = false, tr = false, max = false, _ = "max" },
     down  = { tl = "left", tr = "right", left = "bl", right = "br", bl = "restore", br = "restore", max = "restore", _ = false },
 }
-S.ARROWS = ARROWS
 
 function S.arrow(dir, w)
     w = w or hl.get_active_window()
@@ -374,10 +385,11 @@ local function halves(rect, n, A, r)
     return out
 end
 
--- the plan: target → box. Pure (tests call it with plain tables).
+-- the plan: target → box. Makes no Hyprland calls (the tests use plain tables), but it does forget
+-- snaps that lost their place (overlapped by a newer one, or let go to make room).
 function S.plan(A, targets)
     local first = targets[1] and targets[1].window
-    local r = ratios[key(first and first.workspace)] or DEFAULT
+    local r = dividers(ws_key(first and first.workspace))
     local snapped, rest = {}, {}
     for _, t in ipairs(targets) do
         local a = t.window and t.window.address
@@ -395,7 +407,7 @@ function S.plan(A, targets)
         for _, k in ipairs(kept) do if overlap(s.r, k.r) then clash = true; break end end
         if clash then zones[s.a] = nil; rest[#rest + 1] = s.t else kept[#kept + 1] = s end
     end
-    local function rects() local r = {} for i, k in ipairs(kept) do r[i] = k.r end return r end
+    local function rects() local out = {} for i, k in ipairs(kept) do out[i] = k.r end return out end
     local holes = free_space(A, rects())
     while #rest > 0 and #holes == 0 and #kept > 0 do                -- no room: the oldest snap lets go
         local old = table.remove(kept)
@@ -449,7 +461,7 @@ function S.recalculate(ctx)
         for i, t in ipairs(ctx.targets) do t:place(ctx:column(i, #ctx.targets)) end
         if not warned then
             warned = true
-            hl.exec_cmd("notify-send -a Hyprland 'Window layout error' " .. string.format("%q", tostring(err)))
+            hl.exec_cmd("notify-send -a Hyprland 'Window layout error' " .. shell_quote(err))
         end
     end
 end
@@ -474,7 +486,6 @@ local function finish(d)
 end
 
 -- ── resizing: moving the dividers ───────────────────────────────────────────────────────────────
-local GRAB = 10       -- px either side of a divider that grab it (the gap between two windows)
 
 local function tiled_on(id)
     local out = {}
@@ -490,25 +501,24 @@ local function edges(w)
     return x, y, x + ww, y + wh
 end
 
-local function clamp(v) return math.max(0.15, math.min(0.85, v)) end
+local function clamp(v) return math.max(MIN_RATIO, math.min(MAX_RATIO, v)) end
 
 -- a divider under the pointer, with windows on both sides of it: "x", "yl" or "yr"
 local function divider_at(c, m)
     local ws = m and m.active_workspace
-    local id = key(ws)
-    if not id then return nil end
-    local wins = tiled_on(ws.id or ("name:" .. tostring(ws.name)))
+    if not ws_key(ws) then return nil end
+    local wins = tiled_on(ws_selector(ws))
     if #wins < 2 then return nil end
     local ax, ay, aw, ah = area(m)
-    local r = R(id)
+    local r = dividers(ws_key(ws))
     local div = ax + r.x * aw
     if math.abs(c.x - div) <= GRAB then
         local left, right = false, false
         for _, w in ipairs(wins) do
             local x1, y1, x2, y2 = edges(w)
             if c.y >= y1 - GRAB and c.y <= y2 + GRAB then
-                if math.abs(x2 - div) < 12 then left = true end
-                if math.abs(x1 - div) < 12 then right = true end
+                if math.abs(x2 - div) < NEAR then left = true end
+                if math.abs(x1 - div) < NEAR then right = true end
             end
         end
         if left and right then return "x" end
@@ -520,8 +530,8 @@ local function divider_at(c, m)
         for _, w in ipairs(wins) do
             local x1, y1, x2, y2 = edges(w)
             if c.x >= x1 - GRAB and c.x <= x2 + GRAB then
-                if math.abs(y2 - yd) < 12 then above = true end
-                if math.abs(y1 - yd) < 12 then below = true end
+                if math.abs(y2 - yd) < NEAR then above = true end
+                if math.abs(y1 - yd) < NEAR then below = true end
             end
         end
         if above and below then return side end
@@ -533,53 +543,52 @@ S.divider_at = divider_at
 
 -- the dividers at the edges of w nearest the pointer (Super + right-drag)
 local function dividers_of(w, c, m)
-    local id = key(w.workspace)
+    local id = ws_key(w.workspace)
     if not (id and m) then return {} end
     local ax, ay, aw, ah = area(m)
-    local r = R(id)
+    local r = dividers(id)
     local x1, y1, x2, y2 = edges(w)
     local div, out = ax + r.x * aw, {}
-    if math.abs((c.x > (x1 + x2) / 2 and x2 or x1) - div) < 12 then out[#out + 1] = "x" end
+    if math.abs((c.x > (x1 + x2) / 2 and x2 or x1) - div) < NEAR then out[#out + 1] = "x" end
     local side = (x1 + x2) / 2 < div and "yl" or "yr"
-    if math.abs((c.y > (y1 + y2) / 2 and y2 or y1) - (ay + r[side] * ah)) < 12 then out[#out + 1] = side end
+    if math.abs((c.y > (y1 + y2) / 2 and y2 or y1) - (ay + r[side] * ah)) < NEAR then out[#out + 1] = side end
     return out
 end
 
-local function start_resize(keys, c, m, ws)
-    local ax, ay, aw, ah = area(m)
-    local r = R(key(ws))
-    drag.resize = { keys = keys, ws = key(ws), wsref = ws.id or ("name:" .. tostring(ws.name)), aw = aw, ah = ah, cx = c.x, cy = c.y,
-                    x = r.x, yl = r.yl, yr = r.yr }
+local function start_resize(which, c, m, ws)
+    local _, _, aw, ah = area(m)
+    local r = dividers(ws_key(ws))
+    drag.resize = { which = which, ws = ws_key(ws), selector = ws_selector(ws), aw = aw, ah = ah,
+                    cx = c.x, cy = c.y, x = r.x, yl = r.yl, yr = r.yr }   -- the dividers when it started
 end
 
 local function do_resize(c)
     local z = drag.resize
-    local r, changed = R(z.ws), false
-    for _, k in ipairs(z.keys) do
+    local r, changed = dividers_rw(z.ws), false
+    for _, k in ipairs(z.which) do
         local v = k == "x" and clamp(z.x + (c.x - z.cx) / z.aw) or clamp(z[k] + (c.y - z.cy) / z.ah)
         if math.abs(v - r[k]) > 0.001 then r[k] = v; changed = true end
     end
     if changed then
-        local w = tiled_on(z.wsref)[1]
+        local w = tiled_on(z.selector)[1]
         if w then refresh(w) end
     end
 end
 
 -- Super + Alt + H / J / K / L: move a divider that way (hold to repeat)
-local STEP = 0.025
 function S.nudge(dir, w)
     w = w or hl.get_active_window()
     if not w then return end
     if w.floating then
-        local dx = dir == "left" and -40 or dir == "right" and 40 or 0
-        local dy = dir == "up" and -40 or dir == "down" and 40 or 0
+        local dx = dir == "left" and -FLOAT_STEP or dir == "right" and FLOAT_STEP or 0
+        local dy = dir == "up" and -FLOAT_STEP or dir == "down" and FLOAT_STEP or 0
         run(hl.dsp.window.resize({ x = dx, y = dy, relative = true, window = sel(w) }))
         return
     end
-    local id = key(w.workspace)
+    local id = ws_key(w.workspace)
     local m = w.monitor or hl.get_monitor_at_cursor()
     if not (id and m) then return end
-    local r = R(id)
+    local r = dividers_rw(id)
     if dir == "left" or dir == "right" then
         r.x = clamp(r.x + (dir == "right" and STEP or -STEP))
     else
@@ -595,27 +604,27 @@ end
 function S.reset(w)
     w = w or hl.get_active_window()
     local ws = w and w.workspace or hl.get_active_workspace()
-    local id = key(ws)
+    local id = ws_key(ws)
     if not id then return end
     ratios[id] = nil
-    local t = tiled_on(ws.id or ("name:" .. tostring(ws.name)))[1]
-    if t then refresh(t) end
+    local first = tiled_on(ws_selector(ws))[1]
+    if first then refresh(first) end
 end
 
-local function tick()
+local function watch()
     if not drag then return end
     drag.ticks = drag.ticks + 1
-    if drag.ticks * TICK > 60000 then S.release() return end      -- a lost "button up" can't keep it going
+    if drag.ticks * TICK > MAX_DRAG then S.release() return end
     local w, c = hl.get_active_window(), hl.get_cursor_pos()
     if not (w and c) then return end
+    if drag.resize then do_resize(c) return end
     local x, y = v2(w.at)
     local ww, wh = v2(w.size)
-    if drag.resize then do_resize(c) return end
     if not drag.addr then                                         -- first look: what's under the pointer now
         local m = hl.get_monitor_at_cursor()
         if drag.right then                                        -- Super + right-drag on a tiled window
-            local keys = (not w.floating) and dividers_of(w, c, m) or {}
-            if #keys > 0 then start_resize(keys, c, m, w.workspace) else drag = nil end
+            local which = (not w.floating) and dividers_of(w, c, m) or {}
+            if #which > 0 then start_resize(which, c, m, w.workspace) else drag = nil end
             return
         end
         local d = divider_at(c, m)                                -- left button on the gap between windows
@@ -643,20 +652,34 @@ local function tick()
     end
     local m = hl.get_monitor_at_cursor()
     local zone = m and zone_at(c, m) or nil
-    local key = zone and (m.name .. zone) or nil
-    if key ~= drag.shown then
-        drag.shown, drag.zone, drag.zone_monitor = key, zone, m and m.name
+    local shown = zone and (m.name .. zone) or nil
+    if shown ~= drag.shown then
+        drag.shown, drag.zone = shown, zone
         preview(m, zone)
     end
 end
 
-local poll                                   -- made on the first press (not while the config is being checked)
+-- an error in here must not stop dragging for good: report it once, forget this drag
+local tick_warned = false
+local function tick()
+    local ok, err = pcall(watch)
+    if not ok then
+        drag = nil
+        if not tick_warned then
+            tick_warned = true
+            hl.exec_cmd("notify-send -a Hyprland 'Window snapping error' " .. shell_quote(err))
+        end
+    end
+end
 
-function S.press()
-    drag = { ticks = 0 }
+local poll                                   -- made on the first press (not while the config is being checked)
+local function start_watching(d)
+    drag = d
     if not poll then poll = hl.timer(tick, { timeout = TICK, type = "repeat" }) end
     poll:set_enabled(true)
 end
+
+function S.press() start_watching({ ticks = 0 }) end
 
 function S.press_right()
     local super = false
@@ -665,9 +688,7 @@ function S.press_right()
         if ok and down then super = true end
     end
     if not super then return end                                  -- a plain right-click: not ours
-    drag = { ticks = 0, right = true }
-    if not poll then poll = hl.timer(tick, { timeout = TICK, type = "repeat" }) end
-    poll:set_enabled(true)
+    start_watching({ ticks = 0, right = true })
 end
 
 function S.release()
@@ -677,14 +698,14 @@ function S.release()
     if not (d and d.moving) then return end
     if d.shown then preview(nil, nil) end
     -- after Hyprland has finished its own drop
-    hl.timer(function() finish(d) end, { timeout = 40, type = "oneshot" })
+    hl.timer(function() finish(d) end, { timeout = DROP_DELAY, type = "oneshot" })
 end
 
 hl.on("window.destroy", function(w) if w and w.address then zones[w.address], saved[w.address] = nil, nil end end)
 
-for key, dir in pairs({ H = "left", J = "down", K = "up", L = "right" }) do
-    hl.bind("SUPER + SHIFT + " .. key, function() S.arrow(dir) end)                    -- snap
-    hl.bind("SUPER + ALT + " .. key, function() S.nudge(dir) end, { repeating = true }) -- resize
+for letter, dir in pairs({ H = "left", J = "down", K = "up", L = "right" }) do
+    hl.bind("SUPER + SHIFT + " .. letter, function() S.arrow(dir) end)                    -- snap
+    hl.bind("SUPER + ALT + " .. letter, function() S.nudge(dir) end, { repeating = true }) -- resize
 end
 hl.bind("SUPER + CTRL + 0", function() S.reset() end)
 

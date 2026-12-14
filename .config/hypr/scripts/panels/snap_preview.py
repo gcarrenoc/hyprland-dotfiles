@@ -18,6 +18,7 @@ window.snapzone > box { border-radius: 19px; }
 class Zone(Gtk.Window):
     def __init__(self, app, monitor):
         super().__init__(application=app, title="snap-preview", decorated=False)
+        self.mon = monitor                                   # which screen it was made for
         self.add_css_class("snapzone")
         Layer.init_for_window(self)
         Layer.set_namespace(self, "snap-preview")
@@ -71,7 +72,6 @@ class SnapPreview:
             if zone:
                 zone.destroy()
             zone = self.zones[name] = Zone(self.app, mon)
-            zone.mon = mon
         for other, z in self.zones.items():
             if other != name:
                 z.set_visible(False)

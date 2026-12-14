@@ -61,6 +61,7 @@ for _ in range(30):                                        # up to 3 s for the w
     left = [c for c in clients() if c["pid"] == pid]
     if not left:
         break
-if left or pid <= 1 or not mine(pid) or comm(pid) in SPARE or comm(pid) is None:
-    sys.exit(0)                                            # still has a window, isn't an app of yours, or quit already
+name = comm(pid)                                           # None: it has quit already
+if left or pid <= 1 or not mine(pid) or name is None or name in SPARE:
+    sys.exit(0)                                            # still has a window, or isn't an app of yours to stop
 os.kill(pid, signal.SIGTERM)

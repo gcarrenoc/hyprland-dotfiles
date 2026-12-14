@@ -30,6 +30,7 @@ for entry in "${APPS[@]}"; do
 done
 echo
 if (( ${#problems[@]} )); then
-  printf '%s%s%s\n' "$red" "${problems[@]}" "$off"; exit 1
+  for p in "${problems[@]}"; do printf '%s%s%s\n' "$red" "$p" "$off"; done
+  exit 1
 fi
 printf '%sAll %d apps checked.%s\n' "$green" "${#APPS[@]}" "$off"
