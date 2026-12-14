@@ -35,17 +35,18 @@ Hyprland 0.57. This is the only desktop now (GNOME was removed); the login scree
 | Keys | Action |
 |---|---|
 | `Super + Q` | Close window |
+| `Super + ← / →` | Snap to the left / right half (in a corner: the same corner height, that side) |
+| `Super + ↑` | Whole screen · from a half: its top corner · from a bottom corner: the half again |
+| `Super + ↓` | From a top corner: the half again · from a half: its bottom corner · from a bottom corner or the whole screen: back with the others (or floating, if it was) |
+| Drag a window to a screen edge | **Snap it, like Magnet:** left / right edge = half, corner = quarter, top = whole screen, bottom = a third (under the pointer). A preview shows where it goes. **The other windows re-fit into the space that's left.** Dragged away from its zone, a window joins the others again |
 | `Super + Shift + Q` | Quit the app, like Cmd + Q on a Mac: closes all its windows and stops it in the tray too (an app asking to save is left alone) |
 | `Super + H / J / K / L` | Focus left / down / up / right |
 | `Super + Shift + H / J / K / L` | Move window left / down / up / right |
-| `Super + ← → ↑ ↓` | Resize window (hold to repeat) |
 | `Super + T` | Toggle floating / tiled |
-| `Super + F` | Maximize (keeps the bar) |
 | `Super + Shift + F` | Real fullscreen |
-| `Super + X` | Swap split direction (side-by-side ↔ stacked) |
 | `Super + P` | Displays: Extend · Mirror · External only · Laptop only (also pops up when you plug in a monitor / projector; unplug the last one and the laptop's screen comes back) |
-| `Super + left-drag` | Move window with the mouse |
-| `Super + right-drag` | Resize window with the mouse |
+| `Super + left-drag` | Move window with the mouse (works on any window, also those without a title bar, like the terminal) |
+| `Super + right-drag` | Resize window with the mouse (or drag a window's border) |
 
 ### Workspaces
 
@@ -54,7 +55,6 @@ Hyprland 0.57. This is the only desktop now (GNOME was removed); the login scree
 | `Super + 1 … 9, 0` | Go to workspace 1 … 10 (past the last one: a new workspace at the end) |
 | `Super + Shift + 1 … 9, 0` | Send window to workspace 1 … 10 (past the last one: one new workspace; stay here) |
 | `Super + Ctrl + H / L` | Previous / next workspace (next at the end = add a new one) |
-| `Super + Ctrl + Shift + H / L` | Take window to previous / next workspace |
 | `Super + Alt + H / L` | Move the whole current workspace left / right (reorder workspaces) |
 | `Super + +` | New empty workspace right after this one, and go there (on the last one: at the end) |
 | `Super + Ctrl + Q` | Remove the current workspace (its windows move to the previous one; the rest shift down) |
@@ -163,7 +163,7 @@ App indicators (1Password, Insync, ZapZap…) are hidden behind the **‹** arro
 - **If something crashes:** the bar, Spotlight, the panels, wallpaper, idle/lock and clipboard history are systemd user services and restart by themselves (`systemctl --user status waybar`).
 - **Hibernation:** everything is saved to `/swapfile` on the encrypted disk (16 GB; zram is still used first) and the laptop turns off; on start, unlock the disk as usual and it all comes back. Power menu or Spotlight. The LTS boot entry never resumes: it is the fallback. Don't start Windows and change the shared boot partition with it hibernated if you can avoid it (it is unmounted first, just in case).
 - **Firewall:** nothing from the network gets in unless this laptop started it (`/etc/nftables.conf`; mDNS allowed so printers and TVs are found; for a hotspot see the notes in the file).
-- **App updates:** Claude Desktop and VS Code update by themselves; you're told only if that stops working (`~/.local/lib/apt_app.py`).
+- **App updates:** Claude Desktop, VS Code, MDHero and pandoc update only when you run `appup` (`appup --check` only looks); every download is verified first. Claude Desktop and VS Code use the new version from their next start. System apps: `pacman -Syu`; AUR: `yay`; Flatpak: `flatpak update`.
 - **Apps at login:** Everything in `~/.config/autostart` (1Password, Insync,
   ZapZap, Bluetooth, network applet).
 

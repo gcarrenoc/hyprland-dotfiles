@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# appup — update the apps that live in your home folder, when you ask (no automatic updates since 2026-12-14).
+#   appup           update all: Claude Desktop, VS Code, MDHero, pandoc
+#   appup --check   only say which have a newer version
+# Each download is verified (signature or published checksum) before it's used. Claude Desktop and
+# VS Code switch to a new version the next time they start (Super+Shift+Q quits one completely).
+# System, AUR and Flatpak apps aren't included: pacman -Syu, yay, flatpak update.
+set -u
+APPS=("Claude Desktop:claude-desktop-update" "VS Code:vscode-update" "MDHero:mdhero-update" "pandoc:pandoc-update")
+case ${1:-} in
+  ""|--check) ;;
+  *) sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+esac
+bold=$'\e[1m' dim=$'\e[2m' red=$'\e[31m' green=$'\e[32m' off=$'\e[0m'
+[[ -t 1 ]] || bold='' dim='' red='' green='' off=''
+problems=()
+for entry in "${APPS[@]}"; do
+  name=${entry%%:*} cmd=${entry#*:}
+  printf '%s%s%s\n' "$bold" "$name" "$off"
+  if ! command -v "$cmd" >/dev/null; then
+    printf '  %snot installed (%s missing)%s\n' "$dim" "$cmd" "$off"; continue
+  fi
+  "$cmd" ${1:+"$1"} 2>&1 | sed 's/^/  /'
+  rc=${PIPESTATUS[0]}
+  case $rc in
+    0)  ;;
+    75) problems+=("$name: no connection, or its server is down — try again later") ;;
+    *)  problems+=("$name: failed (exit $rc) — see the message above") ;;
+  esac
+done
+echo
+if (( ${#problems[@]} )); then
+  printf '%s%s%s\n' "$red" "${problems[@]}" "$off"; exit 1
+fi
+printf '%sAll %d apps checked.%s\n' "$green" "${#APPS[@]}" "$off"

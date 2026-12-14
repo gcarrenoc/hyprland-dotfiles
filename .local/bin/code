@@ -1,5 +1,5 @@
 #!/bin/sh
-# Start VS Code from ~/.local/opt/vscode/current (kept up to date by vscode-update).
+# Start VS Code from ~/.local/opt/vscode/current (updated by appup → vscode-update).
 # If an update was unpacked while VS Code was open, switch to it first.
 OPT="$HOME/.local/opt/vscode"
 if [ -L "$OPT/next" ] && ! pgrep -f "^$OPT/[^ ]*/code( |\$)" >/dev/null; then

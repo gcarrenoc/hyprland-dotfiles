@@ -36,24 +36,21 @@ packages = fzf
 notes = Bash: add  [[ -f ~/.config/bash/sessions.sh ]] && . ~/.config/bash/sessions.sh  to ~/.bashrc (Fish needs nothing)
 
 [claude-desktop]
-about = Claude Desktop from Anthropic's signed repository, kept up to date silently (verified, no password)
-files = .local/bin/claude-desktop .local/bin/claude-desktop-update .local/lib/apt_app.py .local/src/claude-desktop .config/systemd/user/claude-desktop-update.service .config/systemd/user/claude-desktop-update.timer
+about = Claude Desktop from Anthropic's signed repository (verified, no password); update with  appup
+files = .local/bin/claude-desktop .local/bin/claude-desktop-update .local/lib/apt_app.py .local/src/claude-desktop .local/bin/appup
 packages = gnupg libarchive pacman-contrib
-timers = claude-desktop-update
 notes = First install: run  claude-desktop-update
 
 [vscode]
-about = Visual Studio Code from Microsoft's signed repository, kept up to date silently (verified, no password)
-files = .local/bin/code .local/bin/vscode-update .local/lib/apt_app.py .local/src/vscode .local/share/applications/com.microsoft.VSCode.desktop .local/share/applications/com.microsoft.VSCode.UrlHandler.desktop .config/systemd/user/vscode-update.service .config/systemd/user/vscode-update.timer
+about = Visual Studio Code from Microsoft's signed repository (verified, no password); update with  appup
+files = .local/bin/code .local/bin/vscode-update .local/lib/apt_app.py .local/src/vscode .local/share/applications/com.microsoft.VSCode.desktop .local/share/applications/com.microsoft.VSCode.UrlHandler.desktop .local/bin/appup
 packages = gnupg libarchive pacman-contrib
-timers = vscode-update
 notes = First install: run  vscode-update
 
 [pandoc]
-about = pandoc (document converter) from its official releases, kept up to date silently (checksum-verified, no password)
-files = .local/bin/pandoc-update .config/systemd/user/pandoc-update.service .config/systemd/user/pandoc-update.timer
+about = pandoc (document converter) from its official releases (checksum-verified, no password); update with  appup
+files = .local/bin/pandoc-update .local/bin/appup
 packages = python
-timers = pandoc-update
 notes = First install: run  pandoc-update
 
 [jupyter]

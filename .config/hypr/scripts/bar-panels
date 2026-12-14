@@ -6,7 +6,9 @@ Fast like Spotlight: stays loaded, hidden (started at login) and the bar only sh
            (→ D-Bus; also starts this program if it isn't running)
 Click the icon again, click outside or press Esc to close. The panels: scripts/panels/*.py
 Colours come from ~/.config/rofi/colors.rasi (generated from the wallpaper by scripts/theme).
-Also the drag edges (panels/drag_edges.py): actions drag-start / drag-end, sent by Hyprland on every
+Also the snap preview (panels/snap_preview.py): actions snap-preview / snap-hide, sent by ~/.config/hypr/snap.lua
+while you drag a window to a screen edge (Magnet-style snapping).
+And the drag edges (panels/drag_edges.py): actions drag-start / drag-end, sent by Hyprland on every
 left-button press / release, show invisible strips at the screen edges for dragging files to another workspace.
 """
 import importlib, subprocess, sys, traceback
@@ -51,6 +53,18 @@ class App(Gtk.Application):
             action = Gio.SimpleAction.new(name, GLib.VariantType.new("i"))       # the click's id
             action.connect("activate", lambda _a, p, m=method: self.edges and getattr(self.edges, m)(p.get_int32()))
             self.add_action(action)
+        self.snap = None
+        try:
+            from snap_preview import SnapPreview
+            self.snap = SnapPreview(self)
+        except Exception:
+            traceback.print_exc()
+        action = Gio.SimpleAction.new("snap-preview", GLib.VariantType.new("(siiii)"))
+        action.connect("activate", lambda _a, p: self.snap and self.snap.show(*p.unpack()))
+        self.add_action(action)
+        action = Gio.SimpleAction.new("snap-hide", None)
+        action.connect("activate", lambda *_: self.snap and self.snap.hide())
+        self.add_action(action)
 
     def load(self, name):
         try:

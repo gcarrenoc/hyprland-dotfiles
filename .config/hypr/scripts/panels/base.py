@@ -81,6 +81,8 @@ def theme_css():
     .panel button.action {{ background-color: alpha({sel}, 0.14); padding: 4px 12px; }}
     .panel button.action:hover {{ background-color: {sel}; color: {on_sel}; }}
     .panel button.action:hover label {{ color: {on_sel}; }}
+    .snapbox {{ background-color: alpha({sel}, 0.22); border: 2px solid alpha({sel}, 0.85);
+                backdrop-filter: blur(12px); border-radius: 19px; }}
     .panel .error {{ color: {urgent}; font-size: 9.5pt; font-weight: bold; }}
     .panel entry, .panel passwordentry, .panel entry > text, .panel passwordentry > text {{ color: {fg}; caret-color: {fg}; }}
     .panel entry, .panel passwordentry {{ background-color: {field}; border: 1px solid alpha({fg}, 0.2); border-radius: 9px;

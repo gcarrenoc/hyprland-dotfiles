@@ -59,7 +59,7 @@ hl.config({
             inactive_border = C.inactive,
         },
         resize_on_border = true,
-        layout = "dwindle",
+        layout = "dwindle",   -- fallback: snap.lua switches to its own layout, "lua:snap"
     },
 
     decoration = {
@@ -121,6 +121,7 @@ function Borders(show)
 end
 
 -- Frosted glass behind the bar (rofi menus are normal windows: window blur frosts them)
+hl.layer_rule({ name = "snap-preview",       match = { namespace = "^snap-preview$" },  no_anim = true })
 hl.layer_rule({ name = "blur-waybar",        match = { namespace = "^waybar$" },        blur = true, ignore_alpha = 0.2 })
 -- Notifications (swaync) blur themselves: GTK asks for it via CSS backdrop-filter (layer rules are ignored for GTK 4.24 surfaces)
 
@@ -211,19 +212,14 @@ hl.bind(M .. " + I",                  run(scripts .. "keybinds"))               
 hl.bind(M .. " + Q",                  hl.dsp.window.close())
 hl.bind(M .. " + SHIFT + Q",          run(scripts .. "quit-app"))                   -- quit the app: all its windows + tray (like Cmd+Q)
 hl.bind(M .. " + T",                  hl.dsp.window.float({ action = "toggle" }))
-hl.bind(M .. " + F",                  hl.dsp.window.fullscreen({ mode = "maximized" }))
 hl.bind(M .. " + SHIFT + F",          hl.dsp.window.fullscreen({ mode = "fullscreen" }))
 hl.bind(M .. " + P",                  run(scripts .. "display"))                    -- displays: extend / mirror / external / laptop
-hl.bind(M .. " + X",                  hl.dsp.layout("togglesplit"))
 
 for key, dir in pairs({ h = "left", j = "down", k = "up", l = "right" }) do
     hl.bind(M .. " + " .. key,           hl.dsp.focus({ direction = dir }))
     hl.bind(M .. " + SHIFT + " .. key,   hl.dsp.window.move({ direction = dir }))
 end
-hl.bind(M .. " + left",  hl.dsp.window.resize({ x = -40, y = 0,   relative = true }), { repeating = true })
-hl.bind(M .. " + right", hl.dsp.window.resize({ x = 40,  y = 0,   relative = true }), { repeating = true })
-hl.bind(M .. " + up",    hl.dsp.window.resize({ x = 0,   y = -40, relative = true }), { repeating = true })
-hl.bind(M .. " + down",  hl.dsp.window.resize({ x = 0,   y = 40,  relative = true }), { repeating = true })
+-- Super + arrows snap the window (halves, corners, whole screen): snap.lua
 
 hl.bind(M .. " + mouse:272", hl.dsp.window.drag(),   { mouse = true })
 hl.bind(M .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
@@ -231,6 +227,7 @@ hl.bind(M .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
 -- Workspaces
 -- No gaps: workspace N only exists if 1…N-1 do (see workspaces.lua)
 WS = dofile(HOME .. "/.config/hypr/workspaces.lua")   -- global, so Waybar can call WS.step() via hyprctl
+SNAP = dofile(HOME .. "/.config/hypr/snap.lua")     -- Magnet-style snapping: drag to an edge / corner, Super + arrows
 
 -- Drag a file (text, image…) to the left / right screen edge and hold: the previous / next workspace
 -- comes up, like macOS. While the left button is down, invisible edge strips listen for drag-and-drop
@@ -251,10 +248,12 @@ local function on_bar()
 end
 hl.bind("mouse:272", function()
     if on_bar() then return end
+    SNAP.press()                                 -- watches for a window being dragged (snap.lua)
     dragging, click = true, click % 2000000000 + 1
     drag_edges("drag-start")
 end, { ignore_mods = true, non_consuming = true, transparent = true })
 hl.bind("mouse:272", function()
+    SNAP.release()
     if not dragging then return end
     dragging = false
     drag_edges("drag-end")
@@ -269,8 +268,6 @@ hl.bind(M .. " + mouse_down", function() WS.step(1) end)
 hl.bind(M .. " + mouse_up",   function() WS.step(-1) end)
 hl.bind(M .. " + CTRL + H",          function() WS.step(-1) end)                         -- previous workspace
 hl.bind(M .. " + CTRL + L",          function() WS.step(1) end)                          -- next workspace (at most one past the last used)
-hl.bind(M .. " + CTRL + SHIFT + H",  function() WS.carry(-1) end)                        -- take window to previous workspace
-hl.bind(M .. " + CTRL + SHIFT + L",  function() WS.carry(1) end)                         -- take window to next workspace
 hl.bind(M .. " + ALT + H",           function() WS.swap(-1) end)                         -- move this workspace left (reorder)
 hl.bind(M .. " + ALT + L",           function() WS.swap(1) end)                          -- move this workspace right (reorder)
 hl.bind(M .. " + plus",               function() WS.insert(1) end)                        -- new empty workspace right after this one (the + key)
@@ -310,3 +307,4 @@ hl.bind("XF86AudioNext",  run("playerctl next"),       { locked = true })
 hl.bind("XF86AudioPause", run("playerctl play-pause"), { locked = true })
 hl.bind("XF86AudioPlay",  run("playerctl play-pause"), { locked = true })
 hl.bind("XF86AudioPrev",  run("playerctl previous"),   { locked = true })
+

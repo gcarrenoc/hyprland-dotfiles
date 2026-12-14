@@ -13,9 +13,9 @@ Every download is verified before it's used:
   4. the .deb matches the package list's SHA-256
 Temporary keyrings only: your GPG keyring is never touched.
 
-Exit 75 = no connection / server down: the service tries again by itself (Restart=on-failure).
+Run by hand through appup (no automatic updates since 2026-12-14).
+Exit 75 = no connection / server down: try again later.
 Exit 1  = something is wrong (signature, checksum, package): one notification a day.
-No successful check for 10 days also notifies, so updates can't stop without you knowing.
 """
 import fcntl, hashlib, os, re, shutil, subprocess, sys, tempfile, time, urllib.error, urllib.request
 from pathlib import Path
