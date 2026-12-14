@@ -252,6 +252,9 @@ hl.bind("mouse:272", function()
     dragging, click = true, click % 2000000000 + 1
     drag_edges("drag-start")
 end, { ignore_mods = true, non_consuming = true, transparent = true })
+-- right button: Super + right-drag on a tiled window moves the dividers there (snap.lua)
+hl.bind("mouse:273", function() SNAP.press_right() end, { ignore_mods = true, non_consuming = true, transparent = true })
+hl.bind("mouse:273", function() SNAP.release() end, { release = true, ignore_mods = true, non_consuming = true, transparent = true })
 hl.bind("mouse:272", function()
     SNAP.release()
     if not dragging then return end

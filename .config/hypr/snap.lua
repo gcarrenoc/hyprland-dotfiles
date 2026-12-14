@@ -20,6 +20,13 @@
 -- area and the tiled windows, it says where each goes (Hyprland adds the gaps and borders).
 -- Windows without a zone split the free space in halves, newest last, along the longer side.
 --
+-- Resizing: each workspace has dividers — one between the left and right side, one across each side.
+-- Drag the gap between two tiled windows to move that divider, or Super + right-drag a window (the
+-- edges nearest the pointer follow it), or Super + Ctrl + arrows: ← → move the divider between left and
+-- right, ↑ ↓ the one across the focused window's side (a floating window just gets narrower / wider,
+-- shorter / taller). Super + Ctrl + 0 puts this workspace's dividers back in the middle. Halves and corners, snapped or not, follow the dividers.
+-- (Hyprland's own resize does nothing for a Lua layout: it doesn't tell the layout the new size.)
+--
 -- Hyprland has no "window is being dragged" event: while the left button is down (the press/release
 -- binds in hyprland.lua call S.press / S.release) a timer watches the focused window; if it moves
 -- with the pointer, keeping its size, it's being dragged.
@@ -38,6 +45,30 @@ local ZONES = {
     third1 = { 0, 0, 1/3, 1 }, third2 = { 1/3, 0, 1/3, 1 }, third3 = { 2/3, 0, 1/3, 1 },
     twothirds1 = { 0, 0, 2/3, 1 }, twothirds2 = { 1/3, 0, 2/3, 1 },
 }
+
+-- dividers per workspace: x = left | right, yl / yr = top | bottom on the left / right side
+local ratios = {}
+local DEFAULT = { x = 0.5, yl = 0.5, yr = 0.5 }
+local function key(ws) return ws and (ws.id or ws.name) or nil end   -- named workspaces have no number
+S.key = key
+local function R(id)
+    if not id then return DEFAULT end
+    ratios[id] = ratios[id] or { x = 0.5, yl = 0.5, yr = 0.5 }
+    return ratios[id]
+end
+S.ratios = ratios
+
+-- a zone as fractions of the area, following the workspace's dividers
+local function frac(zone, r)
+    r = r or DEFAULT
+    if zone == "left" then return { 0, 0, r.x, 1 } end
+    if zone == "right" then return { r.x, 0, 1 - r.x, 1 } end
+    if zone == "tl" then return { 0, 0, r.x, r.yl } end
+    if zone == "bl" then return { 0, r.yl, r.x, 1 - r.yl } end
+    if zone == "tr" then return { r.x, 0, 1 - r.x, r.yr } end
+    if zone == "br" then return { r.x, r.yr, 1 - r.x, 1 - r.yr } end
+    return ZONES[zone]
+end
 
 local zones = {}      -- address → { zone = name, seq = n }: where a tiled window is snapped
 local saved = {}      -- address → where a FLOATING window was before its snap (to put it back)
@@ -76,7 +107,7 @@ end
 
 -- the window's box for a zone: same gaps between snapped windows as between tiled ones
 local function box(m, zone)
-    local f = ZONES[zone]
+    local f = frac(zone, ratios[key(m.active_workspace)] or DEFAULT)
     local ax, ay, aw, ah = area(m)
     local gi = gaps("general.gaps_in")
     local b = tonumber(hl.get_config("general.border_size")) or 0
@@ -220,8 +251,8 @@ function S.arrow(dir, w)
 end
 
 -- ── the layout ──────────────────────────────────────────────────────────────────────────────────
-local function zone_rect(A, zone)
-    local f = ZONES[zone]
+local function zone_rect(A, zone, r)
+    local f = frac(zone, r)
     return { x = A.x + f[1] * A.w, y = A.y + f[2] * A.h, w = f[3] * A.w, h = f[4] * A.h }
 end
 
@@ -279,18 +310,64 @@ local function free_rects(A, rects)
     end
     return out
 end
-S.free_rects = free_rects
+-- the same, cut into columns first (keeps the left and right sides whole); used when it needs no more pieces
+local function swap(r) return { x = r.y, y = r.x, w = r.h, h = r.w } end
+local function free_cols(A, rects)
+    local sw = {}
+    for i, r in ipairs(rects) do sw[i] = swap(r) end
+    local out = {}
+    for i, r in ipairs(free_rects(swap(A), sw)) do out[i] = swap(r) end
+    return out
+end
+local function free_space(A, rects)
+    local rows, cols = free_rects(A, rects), free_cols(A, rects)
+    return #cols <= #rows and cols or rows
+end
+S.free_rects = free_space
 
--- n windows in rect r: each next one splits what's left in half, along the longer side
-local function halves(r, n)
-    local out, cur = {}, { x = r.x, y = r.y, w = r.w, h = r.h }
+-- where to cut a piece: at a divider when the piece lines up with it, else in the middle
+local function cut_at(cur, wide, A, r)
+    local near = function(p, q) return math.abs(p - q) < 1 end
+    local div = A.x + r.x * A.w
+    if wide then
+        if near(cur.x, A.x) and near(cur.x + cur.w, A.x + A.w) then return div end
+        return cur.x + cur.w / 2
+    end
+    if near(cur.y, A.y) and near(cur.y + cur.h, A.y + A.h) then
+        if near(cur.x, A.x) and near(cur.x + cur.w, div) then return A.y + r.yl * A.h end
+        if near(cur.x, div) and near(cur.x + cur.w, A.x + A.w) then return A.y + r.yr * A.h end
+    end
+    return cur.y + cur.h / 2
+end
+
+-- n windows in rect r: each next one splits what's left, along the longer side. Which side is longer
+-- is decided as if the dividers were in the middle, so moving a divider never flips side-by-side
+-- windows into stacked ones (or back).
+local function halves(rect, n, A, r)
+    local out, cur = {}, { x = rect.x, y = rect.y, w = rect.w, h = rect.h }
+    local even = { x = rect.x, y = rect.y, w = rect.w, h = rect.h }   -- the same piece with dividers at 50 %
+    if r ~= DEFAULT then
+        local function map(v, a0, len, ratio)                                      -- undo a divider at ratio
+            local fpos = (v - a0) / len
+            if fpos <= ratio then return a0 + len * 0.5 * fpos / ratio end
+            return a0 + len * (0.5 + 0.5 * (fpos - ratio) / (1 - ratio))
+        end
+        local x1, x2 = map(rect.x, A.x, A.w, r.x), map(rect.x + rect.w, A.x, A.w, r.x)
+        local side = (rect.x + rect.w / 2) < A.x + r.x * A.w and r.yl or r.yr
+        local y1, y2 = map(rect.y, A.y, A.h, side), map(rect.y + rect.h, A.y, A.h, side)
+        even = { x = x1, y = y1, w = x2 - x1, h = y2 - y1 }
+    end
     for _ = 1, n - 1 do
-        if cur.w >= cur.h then
-            out[#out + 1] = { x = cur.x, y = cur.y, w = cur.w / 2, h = cur.h }
-            cur = { x = cur.x + cur.w / 2, y = cur.y, w = cur.w / 2, h = cur.h }
+        local wide = even.w >= even.h
+        if wide then even = { x = even.x + even.w / 2, y = even.y, w = even.w / 2, h = even.h }
+        else even = { x = even.x, y = even.y + even.h / 2, w = even.w, h = even.h / 2 } end
+        local c = cut_at(cur, wide, A, r)
+        if wide then
+            out[#out + 1] = { x = cur.x, y = cur.y, w = c - cur.x, h = cur.h }
+            cur = { x = c, y = cur.y, w = cur.x + cur.w - c, h = cur.h }
         else
-            out[#out + 1] = { x = cur.x, y = cur.y, w = cur.w, h = cur.h / 2 }
-            cur = { x = cur.x, y = cur.y + cur.h / 2, w = cur.w, h = cur.h / 2 }
+            out[#out + 1] = { x = cur.x, y = cur.y, w = cur.w, h = c - cur.y }
+            cur = { x = cur.x, y = c, w = cur.w, h = cur.y + cur.h - c }
         end
     end
     out[#out + 1] = cur
@@ -299,12 +376,14 @@ end
 
 -- the plan: target → box. Pure (tests call it with plain tables).
 function S.plan(A, targets)
+    local first = targets[1] and targets[1].window
+    local r = ratios[key(first and first.workspace)] or DEFAULT
     local snapped, rest = {}, {}
     for _, t in ipairs(targets) do
         local a = t.window and t.window.address
         local z = a and zones[a]
         if z and ZONES[z.zone] and z.zone ~= "max" then
-            snapped[#snapped + 1] = { t = t, a = a, seq = z.seq, r = zone_rect(A, z.zone) }
+            snapped[#snapped + 1] = { t = t, a = a, seq = z.seq, r = zone_rect(A, z.zone, r) }
         else
             rest[#rest + 1] = t
         end
@@ -317,12 +396,12 @@ function S.plan(A, targets)
         if clash then zones[s.a] = nil; rest[#rest + 1] = s.t else kept[#kept + 1] = s end
     end
     local function rects() local r = {} for i, k in ipairs(kept) do r[i] = k.r end return r end
-    local holes = free_rects(A, rects())
+    local holes = free_space(A, rects())
     while #rest > 0 and #holes == 0 and #kept > 0 do                -- no room: the oldest snap lets go
         local old = table.remove(kept)
         zones[old.a] = nil
         rest[#rest + 1] = old.t
-        holes = free_rects(A, rects())
+        holes = free_space(A, rects())
     end
     local plan = {}
     for _, k in ipairs(kept) do plan[#plan + 1] = { t = k.t, r = k.r } end
@@ -352,8 +431,8 @@ function S.plan(A, targets)
     local i = 1
     for _, b in ipairs(by_size) do
         if b.n > 0 then
-            for _, r in ipairs(halves(b.h, b.n)) do
-                plan[#plan + 1] = { t = rest[i], r = r }
+            for _, piece in ipairs(halves(b.h, b.n, A, r)) do
+                plan[#plan + 1] = { t = rest[i], r = piece }
                 i = i + 1
             end
         end
@@ -394,6 +473,135 @@ local function finish(d)
     end
 end
 
+-- ── resizing: moving the dividers ───────────────────────────────────────────────────────────────
+local GRAB = 10       -- px either side of a divider that grab it (the gap between two windows)
+
+local function tiled_on(id)
+    local out = {}
+    for _, w in ipairs(hl.get_workspace_windows(id) or {}) do
+        if not w.floating and not w.hidden then out[#out + 1] = w end
+    end
+    return out
+end
+
+local function edges(w)
+    local x, y = v2(w.at)
+    local ww, wh = v2(w.size)
+    return x, y, x + ww, y + wh
+end
+
+local function clamp(v) return math.max(0.15, math.min(0.85, v)) end
+
+-- a divider under the pointer, with windows on both sides of it: "x", "yl" or "yr"
+local function divider_at(c, m)
+    local ws = m and m.active_workspace
+    local id = key(ws)
+    if not id then return nil end
+    local wins = tiled_on(ws.id or ("name:" .. tostring(ws.name)))
+    if #wins < 2 then return nil end
+    local ax, ay, aw, ah = area(m)
+    local r = R(id)
+    local div = ax + r.x * aw
+    if math.abs(c.x - div) <= GRAB then
+        local left, right = false, false
+        for _, w in ipairs(wins) do
+            local x1, y1, x2, y2 = edges(w)
+            if c.y >= y1 - GRAB and c.y <= y2 + GRAB then
+                if math.abs(x2 - div) < 12 then left = true end
+                if math.abs(x1 - div) < 12 then right = true end
+            end
+        end
+        if left and right then return "x" end
+    end
+    local side = c.x < div and "yl" or "yr"
+    local yd = ay + r[side] * ah
+    if math.abs(c.y - yd) <= GRAB then
+        local above, below = false, false
+        for _, w in ipairs(wins) do
+            local x1, y1, x2, y2 = edges(w)
+            if c.x >= x1 - GRAB and c.x <= x2 + GRAB then
+                if math.abs(y2 - yd) < 12 then above = true end
+                if math.abs(y1 - yd) < 12 then below = true end
+            end
+        end
+        if above and below then return side end
+    end
+    return nil
+end
+
+S.divider_at = divider_at
+
+-- the dividers at the edges of w nearest the pointer (Super + right-drag)
+local function dividers_of(w, c, m)
+    local id = key(w.workspace)
+    if not (id and m) then return {} end
+    local ax, ay, aw, ah = area(m)
+    local r = R(id)
+    local x1, y1, x2, y2 = edges(w)
+    local div, out = ax + r.x * aw, {}
+    if math.abs((c.x > (x1 + x2) / 2 and x2 or x1) - div) < 12 then out[#out + 1] = "x" end
+    local side = (x1 + x2) / 2 < div and "yl" or "yr"
+    if math.abs((c.y > (y1 + y2) / 2 and y2 or y1) - (ay + r[side] * ah)) < 12 then out[#out + 1] = side end
+    return out
+end
+
+local function start_resize(keys, c, m, ws)
+    local ax, ay, aw, ah = area(m)
+    local r = R(key(ws))
+    drag.resize = { keys = keys, ws = key(ws), wsref = ws.id or ("name:" .. tostring(ws.name)), aw = aw, ah = ah, cx = c.x, cy = c.y,
+                    x = r.x, yl = r.yl, yr = r.yr }
+end
+
+local function do_resize(c)
+    local z = drag.resize
+    local r, changed = R(z.ws), false
+    for _, k in ipairs(z.keys) do
+        local v = k == "x" and clamp(z.x + (c.x - z.cx) / z.aw) or clamp(z[k] + (c.y - z.cy) / z.ah)
+        if math.abs(v - r[k]) > 0.001 then r[k] = v; changed = true end
+    end
+    if changed then
+        local w = tiled_on(z.wsref)[1]
+        if w then refresh(w) end
+    end
+end
+
+-- Super + Ctrl + arrows: move a divider the way the arrow points (hold to repeat)
+local STEP = 0.025
+function S.nudge(dir, w)
+    w = w or hl.get_active_window()
+    if not w then return end
+    if w.floating then
+        local dx = dir == "left" and -40 or dir == "right" and 40 or 0
+        local dy = dir == "up" and -40 or dir == "down" and 40 or 0
+        run(hl.dsp.window.resize({ x = dx, y = dy, relative = true, window = sel(w) }))
+        return
+    end
+    local id = key(w.workspace)
+    local m = w.monitor or hl.get_monitor_at_cursor()
+    if not (id and m) then return end
+    local r = R(id)
+    if dir == "left" or dir == "right" then
+        r.x = clamp(r.x + (dir == "right" and STEP or -STEP))
+    else
+        local ax, _, aw = area(m)
+        local x1, _, x2 = edges(w)
+        local side = (x1 + x2) / 2 < ax + r.x * aw and "yl" or "yr"
+        r[side] = clamp(r[side] + (dir == "down" and STEP or -STEP))
+    end
+    refresh(w)
+end
+
+-- Super + Ctrl + 0: this workspace's dividers back in the middle (snapped windows keep their zone)
+function S.reset(w)
+    w = w or hl.get_active_window()
+    local ws = w and w.workspace or hl.get_active_workspace()
+    local id = key(ws)
+    if not id then return end
+    ratios[id] = nil
+    local t = tiled_on(ws.id or ("name:" .. tostring(ws.name)))[1]
+    if t then refresh(t) end
+end
+
 local function tick()
     if not drag then return end
     drag.ticks = drag.ticks + 1
@@ -402,7 +610,16 @@ local function tick()
     if not (w and c) then return end
     local x, y = v2(w.at)
     local ww, wh = v2(w.size)
+    if drag.resize then do_resize(c) return end
     if not drag.addr then                                         -- first look: what's under the pointer now
+        local m = hl.get_monitor_at_cursor()
+        if drag.right then                                        -- Super + right-drag on a tiled window
+            local keys = (not w.floating) and dividers_of(w, c, m) or {}
+            if #keys > 0 then start_resize(keys, c, m, w.workspace) else drag = nil end
+            return
+        end
+        local d = divider_at(c, m)                                -- left button on the gap between windows
+        if d then start_resize({ d }, c, m, m.active_workspace) return end
         drag.addr, drag.floating = w.address, w.floating
         drag.wx, drag.wy, drag.w, drag.h, drag.cx, drag.cy = x, y, ww, wh, c.x, c.y
         return
@@ -441,6 +658,18 @@ function S.press()
     poll:set_enabled(true)
 end
 
+function S.press_right()
+    local super = false
+    for _, k in ipairs({ "Super_L", "Super_R" }) do
+        local ok, down = pcall(hl.is_key_down, k)
+        if ok and down then super = true end
+    end
+    if not super then return end                                  -- a plain right-click: not ours
+    drag = { ticks = 0, right = true }
+    if not poll then poll = hl.timer(tick, { timeout = TICK, type = "repeat" }) end
+    poll:set_enabled(true)
+end
+
 function S.release()
     if poll then poll:set_enabled(false) end
     local d = drag
@@ -455,6 +684,8 @@ hl.on("window.destroy", function(w) if w and w.address then zones[w.address], sa
 
 for _, dir in ipairs({ "left", "right", "up", "down" }) do
     hl.bind("SUPER + " .. dir, function() S.arrow(dir) end)
+    hl.bind("SUPER + CTRL + " .. dir, function() S.nudge(dir) end, { repeating = true })
 end
+hl.bind("SUPER + CTRL + 0", function() S.reset() end)
 
 return S
