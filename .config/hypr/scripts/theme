@@ -17,8 +17,8 @@
    Accent = the most striking colour it really has (vivid, enough of it, standing out from the tint,
    like Material You's scoring); none → the tint's opposite. Colours are built in OKLCH, so every
    hue looks equally light, and text is pushed until it meets WCAG contrast (7:1 text, 4.5:1 hints).
-3. Writes colour files for: terminal (alacritty/wallpaper-colors.toml,
-   tmux/wallpaper.conf), bar (waybar/colors.css), window borders
+3. Writes colour files for: terminal (alacritty/wallpaper-colors.toml),
+   bar (waybar/colors.css), window borders
    (hypr/colors.lua), launcher & menus (rofi/colors.rasi), notifications
    (swaync/colors.css), lock screen (hypr/hyprlock-colors.conf),
    password dialog (hypr/hyprtoolkit.conf), PDF viewer (zathura/colors).
@@ -31,7 +31,6 @@ from urllib.parse import unquote, urlparse
 HOME = Path.home()
 LINK = HOME / ".config/hypr/wallpapers/current.jpg"
 ALACRITTY = HOME / ".config/alacritty/wallpaper-colors.toml"
-TMUX = HOME / ".config/tmux/wallpaper.conf"
 CACHE = HOME / ".cache/theme.key"
 OVERRIDES = HOME / ".config/hypr/theme-overrides.json"
 OUT = {
@@ -71,7 +70,7 @@ if not src.is_file():
 
 ov_stamp = OVERRIDES.stat().st_mtime_ns if OVERRIDES.exists() else 0
 key = hashlib.sha1(f"{src}:{src.stat().st_mtime_ns}:{ov_stamp}:v7".encode()).hexdigest()
-if "--force" not in sys.argv and "--show" not in sys.argv and ALACRITTY.exists() and TMUX.exists() \
+if "--force" not in sys.argv and "--show" not in sys.argv and ALACRITTY.exists() \
         and all(p.exists() for p in OUT.values()) and CACHE.exists() and CACHE.read_text() == key:
     sys.exit(0)
 
@@ -247,34 +246,6 @@ ALACRITTY.write_text(
     + "\n[colors.normal]\n" + "".join(f'{k:<7} = "{normal[k]}"\n' for k in order)
     + "\n[colors.bright]\n" + "".join(f'{k:<7} = "{bright[k]}"\n' for k in order))
 
-muted, accent = bblack, bright["blue"]
-TMUX.write_text(note + f"""
-# Accent: wallpaper blue normally, yellow while the prefix is pressed, magenta in copy mode
-set -g @accent "#{{?client_prefix,{bright['yellow']},#{{?pane_in_mode,{bright['magenta']},{accent}}}}}"
-set -g status-style "bg=default,fg={white}"
-set -g status-left "#[fg=#{{E:@accent}},bg=default]#[fg={bg},bg=#{{E:@accent}},bold]{chr(0xF489)} #S#[fg=#{{E:@accent}},bg=default,nobold] "
-setw -g window-status-format " #[fg={muted}]#I #[fg={white}]#W#{{?window_zoomed_flag,#[fg={normal['cyan']}] \U000f0349,}}#{{?window_activity_flag,#[fg={normal['yellow']}] ,}} "
-setw -g window-status-current-format "#[fg={sel},bg=default]#[fg={accent},bg={sel},bold]#I #[fg={bwhite},nobold]#W#{{?window_zoomed_flag,#[fg={normal['cyan']}] \U000f0349,}}#[fg={sel},bg=default]"
-setw -g window-status-bell-style "fg={normal['red']}"
-set -g status-right "#($HOME/.local/bin/caffeinate tmux)#[fg={white}] #{{=/-40/…:#{{s|^#{{HOME}}|~|:pane_current_path}}}}  #[fg={muted}]│  #[fg={accent}] #[fg={bwhite}]%H:%M "
-set -g pane-border-style "fg={sel}"
-set -g pane-active-border-style "fg={accent}"
-set -g display-panes-colour "{muted}"
-set -g display-panes-active-colour "{accent}"
-""" + "".join(f'set -g pane-colours[{i}] "{normal[k]}"\n' for i, k in enumerate(order))
-    + "".join(f'set -g pane-colours[{i + 8}] "{bright[k]}"\n' for i, k in enumerate(order)) + f"""
-set -g window-style "fg={fg},dim=13"
-set -g message-style "bg={bg},fg={fg},fill={bg},width=100%"
-set -g message-command-style "bg={bg},fg={accent},fill={bg},width=100%"
-set -g prompt-cursor-colour "{accent}"
-setw -g mode-style "bg={sel},fg={bwhite}"
-setw -g copy-mode-match-style "bg={normal['magenta']},fg={bg}"
-setw -g copy-mode-current-match-style "bg={bright['yellow']},fg={bg},bold"
-setw -g clock-mode-colour "{accent}"
-set -g popup-border-style "fg={muted}"
-set -g menu-border-style "fg={muted}"
-set -g menu-selected-style "bg={accent},fg={bg}"
-""")
 # ---------- 4. desktop theme ----------
 Hc = HA                                              # accent hue: borders, "on" states
 
@@ -461,7 +432,4 @@ run("systemctl", "--user", "try-restart", "hyprpolkitagent.service")   # passwor
 if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE") or run("pgrep", "-x", "Hyprland"):
     run("hyprctl", "reload")                    # borders (colors.lua is read by hyprland.lua)
 
-# reload a running tmux that belongs to Hyprland
-if run("tmux", "show-environment", "-g", "XDG_CURRENT_DESKTOP") == "XDG_CURRENT_DESKTOP=Hyprland":
-    run("tmux", "source-file", str(HOME / ".config/tmux/tmux.conf"))
 print(f"theme from {src.name}: hue {round(H * 360)}°, accent (borders) {B1}, bar {D['pill']}, menus {L['bg']}")

@@ -11,7 +11,7 @@ Hyprland 0.57. This is the only desktop now (GNOME was removed); the login scree
 
 | Keys | Action |
 |---|---|
-| `Super + T` | Terminal (Alacritty + tmux) |
+| `Super + T` | Terminal (Alacritty + Fish) |
 | `Alt + Return` | Floating terminal |
 | `Super + Tab` | Window switcher: most recent first, previous window pre-selected (`Super + Tab` → `Enter` flips back) |
 | `Super + Space` | **Spotlight** (opens as a search bar; type and the rest unfolds, or press `↓` for apps and recent files; wildcards find files: `*.pdf`, `week_?.ipynb`, `*report*`, `calculus *.pdf`, `inf285/*.ipynb`; results update as you type, in sections): **Top Hit** (a calculation like `100-36` or `5 km to mi`, else what you picked before for a similar search — it learns — else the best match) · **Applications** (also found by what they do, e.g. "browser") · **System** (lock, sleep, restart, shut down, log out, Wi-Fi, Bluetooth, Night Light, Do Not Disturb, Keep Awake, power mode, screenshot, empty trash, displays, notifications, clipboard, shortcuts) · **Documents · Folders · Images · Files** · **Search** the web / inside documents. **Quick Look** on the right: PDF first page, images, text, folder contents, details. **Enter** = open / go to the app / copy the result / run the action (restart, shut down, log out and empty trash ask for a second Enter) · **Shift + Enter** = app: new window · file: show in folder · **Ctrl + Enter** = search inside documents · **Esc** or Super + Space again closes |
@@ -166,21 +166,18 @@ App indicators (1Password, Insync, ZapZap…) are hidden behind the **‹** arro
 - **Firewall:** nothing from the network gets in unless this laptop started it (`/etc/nftables.conf`; mDNS allowed so printers and TVs are found; for a hotspot see the notes in the file).
 - **App updates:** Claude Desktop, VS Code, MDHero and pandoc update only when you run `appup` (`appup --check` only looks); every download is verified first. Claude Desktop and VS Code use the new version from their next start. System apps: `pacman -Syu`; AUR: `yay`; Flatpak: `flatpak update`.
 - **Apps at login:** Everything in `~/.config/autostart` (1Password, Insync,
-  ZapZap, Bluetooth, network applet).
+  Bluetooth, network applet).
 
 ## Terminal (colours follow the wallpaper)
 
-tmux prefix is `Ctrl + Space` (or `Ctrl + B`).
+Alacritty with Fish. Each `Super + T` opens a new terminal window.
 
 | Keys | Action |
 |---|---|
-| `Alt + 1 … 9` | Go to tmux tab 1 … 9 |
-| `prefix c` | New tab |
-| `prefix \|` / `prefix -` | Split side by side / top–bottom |
-| `prefix z` | Zoom pane (fullscreen pane) on/off |
-| `prefix ,` | Rename tab |
-| `prefix $` | Rename session |
-| `prefix r` | Reload tmux config |
+| `Ctrl + Shift + C` / `V` | Copy / paste |
+| `Ctrl + Shift + F` | Search the output |
+| `Ctrl + Shift + Space` | Select with the keyboard (vi mode; `Esc` leaves) |
+| `Ctrl + +` / `-` / `0` | Bigger / smaller / normal text |
 
 ## Wallpaper & colours
 
@@ -222,7 +219,7 @@ Your config is versioned in Git (`~/.dotfiles`, files stay in place) and pushed 
 | What | Where |
 |---|---|
 | Hyprland (keys, look, rules) | `~/.config/hypr/hyprland.lua` — saved changes apply instantly; no-gap workspace logic in `~/.config/hypr/workspaces.lua` |
-| Wallpaper & colours | `wallpaper <image>`; generated colour files: `waybar/colors.css`, `hypr/colors.lua`, `rofi/colors.rasi`, `swaync/colors.css`, `hypr/hyprlock-colors.conf`, `hypr/hyprtoolkit.conf` (password dialog), `zathura/colors` (PDF viewer), `alacritty/wallpaper-colors.toml`, `tmux/wallpaper.conf` |
+| Wallpaper & colours | `wallpaper <image>`; generated colour files: `waybar/colors.css`, `hypr/colors.lua`, `rofi/colors.rasi`, `swaync/colors.css`, `hypr/hyprlock-colors.conf`, `hypr/hyprtoolkit.conf` (password dialog), `zathura/colors` (PDF viewer), `alacritty/wallpaper-colors.toml` |
 | Lock screen / idle timings | `~/.config/hypr/hyprlock.conf`, `~/.config/hypr/hypridle.conf` |
 | Screen scale | Laptop at **1.25** (fractional, 1536×960 logical): `LAPTOP` in `~/.config/hypr/local.lua` (`scripts/display` uses it too). XWayland apps aren't upscaled (that blurs them): rofi menus get the screen's dpi from `scripts/menu` |
 | Boot menu | **rEFInd** (graphical: Arch · Windows 11 · reboot / shut down / firmware), [Brad's rEFInd theme](https://github.com/toptensoftware/brads-refind-theme) (copy in `~/.config/refind/themes/`). Menu: `~/.config/refind/refind.conf`; after editing either run `refind-theme` (installs to the EFI partition, asks for the password). Arch submenu (F2): LTS kernel, boot messages. Fallback: F12 → *Linux Boot Manager* (systemd-boot). |

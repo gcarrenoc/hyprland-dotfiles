@@ -158,7 +158,6 @@ texlive-publishers
 texlive-xetex
 texstudio
 thermald
-tmux
 ttf-caladea
 ttf-carlito
 ttf-dejavu

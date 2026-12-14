@@ -1,5 +1,5 @@
-# Fish — the interactive shell inside tmux / Alacritty.
-# Bash stays the login shell and runs the scripts (see ~/.config/tmux/tmux.conf, default-shell).
+# Fish — the interactive shell in Alacritty (~/.config/alacritty/alacritty.toml starts it).
+# Bash stays the login shell and runs the scripts.
 # Functions: ~/.config/fish/functions/  ·  completions: ~/.config/fish/completions/
 
 status is-interactive; or return

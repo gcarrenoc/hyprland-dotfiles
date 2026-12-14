@@ -19,10 +19,10 @@ timers = nightlight-auto power-watch
 notes = Log in to "Hyprland (uwsm-managed)". Then set a wallpaper (the colours follow it): wallpaper ~/Pictures/some-image.jpg · Shortcuts: Super + I · Your screen, keyboard and own shortcuts: ~/.config/hypr/local.lua · Sunset times: put "latitude longitude" in ~/.config/hypr/location
 
 [terminal]
-about = Alacritty + tmux (tabs, kept running in the background) + Fish shell, colours from the wallpaper
-files = .config/alacritty .config/tmux .config/fish/config.fish .config/fish/functions/open.fish .local/bin/alacritty-tmux .config/xdg-terminals.list
-packages = alacritty tmux fish zoxide fzf
-notes = Fish starts inside tmux (tmux.conf: default-shell); your login shell stays as it is
+about = Alacritty + Fish shell, colours from the wallpaper
+files = .config/alacritty .config/fish/config.fish .config/fish/functions/open.fish .config/xdg-terminals.list
+packages = alacritty fish zoxide fzf
+notes = Alacritty starts Fish (alacritty.toml); your login shell stays as it is
 
 [pdf]
 about = Zathura PDF viewer with the theme's colours (Ctrl+R: dark reading)

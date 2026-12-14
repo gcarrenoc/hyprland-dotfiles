@@ -6,7 +6,7 @@ size = 15
 normal = { family = "PaperMono Nerd Font Mono", style = "Regular" }
 
 [terminal]
-shell = { program = "/home/gcarreno/.local/bin/alacritty-tmux" }
+shell = { program = "/usr/bin/fish" }   # Fish as the interactive shell; Bash stays the login shell
 
 [window]
 # Size of new windows, in characters (≈ 70% of a 1920×1200 screen at font size 15)

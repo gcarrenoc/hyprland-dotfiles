@@ -22,7 +22,7 @@ git clone https://github.com/gcarrenoc/hyprland-dotfiles.git ~/hyprland-dotfiles
 | Part | What you get |
 |---|---|
 | **core** (always) | Hyprland config, Waybar, the panels (Wi-Fi, Bluetooth, sound, brightness + night light, battery + power mode + keep awake), Spotlight (Super + Space), notifications with do not disturb, lock and idle, the screenshot tool (Print), the wallpaper theme, the shortcut list (Super + I) |
-| terminal | Alacritty + tmux + Fish, colours from the wallpaper |
+| terminal | Alacritty + Fish, colours from the wallpaper |
 | pdf | Zathura with the theme's colours |
 | claude-code | `cnew` / `cpick` / `cpurge` for Claude Code conversations |
 | claude-desktop | Claude Desktop from Anthropic's signed repository, updated silently |
