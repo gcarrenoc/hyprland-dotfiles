@@ -114,6 +114,7 @@ playerctl
 plymouth
 power-profiles-daemon
 python-pip
+qemu-img
 qt5-wayland
 qt6-wayland
 refind

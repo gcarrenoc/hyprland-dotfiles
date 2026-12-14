@@ -209,6 +209,7 @@ hl.bind(M .. " + I",                  run(scripts .. "keybinds"))               
 
 -- Windows
 hl.bind(M .. " + Q",                  hl.dsp.window.close())
+hl.bind(M .. " + SHIFT + Q",          run(scripts .. "quit-app"))                   -- quit the app: all its windows + tray (like Cmd+Q)
 hl.bind(M .. " + T",                  hl.dsp.window.float({ action = "toggle" }))
 hl.bind(M .. " + F",                  hl.dsp.window.fullscreen({ mode = "maximized" }))
 hl.bind(M .. " + SHIFT + F",          hl.dsp.window.fullscreen({ mode = "fullscreen" }))

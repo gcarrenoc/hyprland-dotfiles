@@ -1,0 +1,66 @@
+#!/usr/bin/env python3
+"""quit-app — Super+Shift+Q: quit the app of the focused window, like Cmd+Q on a Mac.
+
+  1. closes every window of that app (same class), the normal way: apps may still ask to save
+  2. if the app keeps running without windows (tray apps: Discord, Claude, ZapZap…), asks it to quit (SIGTERM)
+  3. if one of its windows stays open (e.g. "Save changes?"), it does nothing more: your call
+
+A process that also has windows of another class (Chrome with its web apps) is never stopped.
+quit-app [ADDRESS]   another window than the focused one (for testing)
+"""
+import json, os, signal, subprocess, sys, time
+
+SPARE = {"Hyprland", "Xwayland", "systemd", "uwsm"}      # never stopped, whatever the window says
+
+
+def hypr(*args):
+    return subprocess.run(["hyprctl", *args], capture_output=True, text=True).stdout
+
+
+def clients():
+    try:
+        return json.loads(hypr("clients", "-j"))
+    except json.JSONDecodeError:
+        return []
+
+
+def comm(pid):
+    try:
+        with open(f"/proc/{pid}/comm") as f:
+            return f.read().strip()
+    except OSError:
+        return None
+
+
+def mine(pid):
+    try:
+        return os.stat(f"/proc/{pid}").st_uid == os.getuid()
+    except OSError:
+        return False
+
+
+all_windows = clients()
+if len(sys.argv) > 1:
+    win = next((c for c in all_windows if c["address"] == sys.argv[1]), {})
+else:
+    try:
+        win = json.loads(hypr("activewindow", "-j") or "{}")
+    except json.JSONDecodeError:
+        win = {}
+if not win.get("address"):
+    sys.exit(0)
+cls, pid = win.get("class", ""), win.get("pid", -1)
+
+for c in all_windows:
+    if c["address"] == win["address"] or (cls and c["class"] == cls):
+        hypr("dispatch", f'hl.dsp.window.close({{ window = "address:{c["address"]}" }})')
+
+left = []
+for _ in range(30):                                        # up to 3 s for the windows to go
+    time.sleep(0.1)
+    left = [c for c in clients() if c["pid"] == pid]
+    if not left:
+        break
+if left or pid <= 1 or not mine(pid) or comm(pid) in SPARE or comm(pid) is None:
+    sys.exit(0)                                            # still has a window, isn't an app of yours, or quit already
+os.kill(pid, signal.SIGTERM)

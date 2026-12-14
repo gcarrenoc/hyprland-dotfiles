@@ -35,6 +35,7 @@ Hyprland 0.57. This is the only desktop now (GNOME was removed); the login scree
 | Keys | Action |
 |---|---|
 | `Super + Q` | Close window |
+| `Super + Shift + Q` | Quit the app, like Cmd + Q on a Mac: closes all its windows and stops it in the tray too (an app asking to save is left alone) |
 | `Super + H / J / K / L` | Focus left / down / up / right |
 | `Super + Shift + H / J / K / L` | Move window left / down / up / right |
 | `Super + ← → ↑ ↓` | Resize window (hold to repeat) |

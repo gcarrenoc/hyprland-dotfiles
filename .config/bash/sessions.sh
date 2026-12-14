@@ -3,6 +3,7 @@
 #   cpick                            choose a saved conversation (fzf + preview) and resume it in its folder
 #   cpurge                           choose conversations to delete (Tab marks several)
 #   cpurge --all                     delete every conversation that isn't open right now
+#   cdelete                          same as cpurge
 # Helper: ~/.local/bin/claude-sessions (open sessions are never deleted)
 
 cnew() {
@@ -114,3 +115,5 @@ cpurge() {
     [[ ${answer,,} == y ]] || { echo "Cancelled."; return; }
     claude-sessions delete "${ids[@]}"
 }
+
+cdelete() { cpurge "$@"; }
