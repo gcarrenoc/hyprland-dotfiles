@@ -73,10 +73,12 @@ This repo is a **bare git repo**: the files stay where they live in my `$HOME`, 
 ```bash
 dotfiles status            # any git command works
 dotfiles add ~/.config/foo # start tracking a file
-dotfiles save "message"    # copy /etc files and package lists, scan for secrets, commit, push
+dotfiles save "message"    # copy /etc files and package lists, scan for secrets, check, commit, push
 ```
 
-Every commit is checked for secrets first ([`dotfiles-scan`](../.local/bin/dotfiles-scan)). My own
+Every commit is checked for secrets first ([`dotfiles-scan`](../.local/bin/dotfiles-scan)), then for
+mistakes ([`dotfiles-check`](../.local/bin/dotfiles-check): syntax, shellcheck, ruff and the
+[tests](../.config/hypr/tests)). My own
 fresh install uses a bare checkout plus [`.config/system-config/setup`](../.config/system-config/setup).
 
 ## Credits and licences

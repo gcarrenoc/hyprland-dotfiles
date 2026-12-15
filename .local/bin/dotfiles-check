@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# dotfiles-check — make sure nothing broken is committed. Runs by itself before every dotfiles commit
+# (hook ~/.dotfiles/hooks/pre-commit, after dotfiles-scan), so also from `dotfiles save`. By hand: dotfiles-check
+#
+#   every tracked script   syntax: bash -n · python ast · luac -p · fish -n · JSON
+#   shell scripts          shellcheck (warnings and errors)
+#   Python scripts         ruff (rules in ~/.config/ruff/ruff.toml: real mistakes, not style)
+#   ~/.config/hypr/tests   every *_test.lua
+#
+# It checks the files as they are on disk. Exit 1 = something failed: nothing is committed.
+# Sure it's fine?  dotfiles commit --no-verify      shellcheck / ruff missing: skipped with a note.
+set -uo pipefail
+cd "$HOME" || exit 1
+GIT=(git --git-dir="$HOME/.dotfiles" --work-tree="$HOME")
+fails=0
+fail() { echo "✗ $*"; fails=$((fails + 1)); }
+
+sh=() py=() lua=() fish=() json=()
+while IFS= read -r f; do
+  [[ -f $f && ! -L $f ]] || continue
+  case $f in
+    *.sh) sh+=("$f"); continue ;; *.py) py+=("$f"); continue ;; *.lua) lua+=("$f"); continue ;;
+    *.fish) fish+=("$f"); continue ;; *.json) json+=("$f"); continue ;;
+  esac
+  read -r first < "$f" 2>/dev/null || continue
+  case $first in
+    '#!'*python*) py+=("$f") ;;
+    '#!'*bash*|'#!'*/sh|'#!'*' sh') sh+=("$f") ;;
+  esac
+done < <("${GIT[@]}" ls-files)
+
+# each check: its own exit code decides; on failure show the first lines of what it said
+check() { local what=$1 f=$2 out; shift 2; out=$("$@" 2>&1) || { printf '%s\n' "$out" | head -3; fail "$what: $f"; }; }
+for f in "${sh[@]}";   do check syntax "$f" bash -n "$f"; done
+for f in "${py[@]}";   do check syntax "$f" python3 -I -c 'import ast, sys; ast.parse(open(sys.argv[1], encoding="utf-8").read(), sys.argv[1])' "$f"; done
+for f in "${lua[@]}";  do check syntax "$f" luac -p "$f"; done
+for f in "${fish[@]}"; do check syntax "$f" fish -n "$f"; done
+for f in "${json[@]}"; do
+  [[ $f == */Code/User/* ]] && continue        # VS Code's settings allow comments (JSONC)
+  check JSON "$f" python3 -I -c 'import json, sys; json.load(open(sys.argv[1], encoding="utf-8"))' "$f"
+done
+
+if command -v shellcheck >/dev/null; then
+  shellcheck -S warning -f gcc "${sh[@]}" || fail "shellcheck (above)"
+else echo "· shellcheck not installed: skipped (sudo pacman -S shellcheck)"; fi
+if command -v ruff >/dev/null; then
+  ruff check --quiet --no-cache --output-format concise "${py[@]}" || fail "ruff (above)"
+else echo "· ruff not installed: skipped (sudo pacman -S ruff)"; fi
+
+for t in "$HOME"/.config/hypr/tests/*_test.lua; do
+  [[ -e $t ]] || continue
+  out=$(lua "$t" 2>&1) || { echo "$out"; fail "tests: ${t#"$HOME"/}"; }
+done
+
+if (( fails )); then echo "dotfiles-check: $fails problem(s), nothing committed (sure? dotfiles commit --no-verify)"; exit 1; fi
+echo "dotfiles-check: ${#sh[@]} shell, ${#py[@]} Python, ${#lua[@]} Lua, ${#fish[@]} Fish, ${#json[@]} JSON files fine; tests pass"

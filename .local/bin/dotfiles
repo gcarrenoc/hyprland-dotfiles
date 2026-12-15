@@ -7,7 +7,8 @@
 #
 # System files (SDDM login screen, keyboard, reflector, zram swap, firewall) and the lists of
 # installed packages are copied into ~/.config/system-config/ on every save so they are versioned
-# too. New machine: ~/.config/system-config/setup. Secrets: dotfiles-scan (pre-commit hook).
+# too. New machine: ~/.config/system-config/setup. Before each commit (pre-commit hook): dotfiles-scan
+# (secrets), then dotfiles-check (syntax, shellcheck, ruff, tests).
 set -euo pipefail
 GIT=(git --git-dir="$HOME/.dotfiles" --work-tree="$HOME")
 SYS="$HOME/.config/system-config"
@@ -41,10 +42,11 @@ package_lists() {          # what you installed on purpose (not its dependencies
   if command -v code >/dev/null; then code --list-extensions 2>/dev/null | sort > "$SYS/packages/vscode.txt" || true; fi
 }
 
-hook() {                   # the scan runs before every commit, on any machine
-  local h="$HOME/.dotfiles/hooks/pre-commit"
-  [[ -x $h ]] && return
-  printf '#!/bin/sh\n# secrets never reach the public repo (see dotfiles-scan)\nexec "$HOME/.local/bin/dotfiles-scan"\n' > "$h"
+hook() {                   # before every commit, on any machine: secrets scan, then checks and tests
+  local h="$HOME/.dotfiles/hooks/pre-commit" want
+  want=$'#!/bin/sh\n# secrets never reach the public repo (dotfiles-scan); nothing broken is committed (dotfiles-check)\n"$HOME/.local/bin/dotfiles-scan" || exit 1\nexec "$HOME/.local/bin/dotfiles-check"'
+  [[ -x $h && $(<"$h") == "$want" ]] && return      # rewritten when this changes
+  printf '%s\n' "$want" > "$h"
   chmod +x "$h"
 }
 

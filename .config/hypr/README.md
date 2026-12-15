@@ -202,8 +202,9 @@ Your config is versioned in Git (`~/.dotfiles`, files stay in place) and pushed 
 
 | Command | What it does |
 |---|---|
-| `dotfiles save "message"` | Save every change (with copies of system files and the package lists), **scan for secrets** and push to the public GitHub repo; stops if something looks private |
+| `dotfiles save "message"` | Save every change (with copies of system files and the package lists), **scan for secrets**, **check and test**, and push to the public GitHub repo; stops if something looks private or broken |
 | `dotfiles-scan --all` | Check every tracked file for secrets (your own private words: `~/.config/dotfiles-private`, never tracked) |
+| `dotfiles-check` | What runs before every commit: syntax of every script, `shellcheck`, `ruff` (rules: `~/.config/ruff/ruff.toml`) and the tests in `~/.config/hypr/tests` (snapping, workspaces, and this README against the shortcuts) |
 | `dotfiles status` / `dotfiles diff` | What changed since the last save |
 | `dotfiles log` | History |
 | `dotfiles restore <file>` | Undo changes to a file |
