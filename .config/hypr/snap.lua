@@ -253,7 +253,7 @@ end
 
 function S.zone_of(w) return w and zones[w.address] and zones[w.address].zone or nil end
 
--- Super + Shift + H / J / K / L: where each direction takes a window from where it is now
+-- adjustment mode (Super + Enter), H J K L / arrows: where each direction takes a window from where it is now
 local ARROWS = {
     left  = { tl = "tl", tr = "tl", bl = "bl", br = "bl", _ = "left" },
     right = { tl = "tr", tr = "tr", bl = "br", br = "br", _ = "right" },

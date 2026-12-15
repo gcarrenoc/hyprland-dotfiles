@@ -176,7 +176,6 @@ Alacritty with Fish. Each `Super + T` opens a new terminal window.
 |---|---|
 | `Ctrl + Shift + C` / `V` | Copy / paste |
 | `Ctrl + Shift + F` | Search the output |
-| `Ctrl + Shift + Space` | Select with the keyboard (vi mode; `Esc` leaves) |
 | `Ctrl + +` / `-` / `0` | Bigger / smaller / normal text |
 
 ## Wallpaper & colours
