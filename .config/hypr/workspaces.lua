@@ -23,7 +23,7 @@
 --   WS.go(n)      go to workspace n (past the end: one new one)  Super+1…0
 --   WS.new()      add a workspace at the end and go there   + on the bar
 --   WS.send(n)    send window to workspace n (past the end: one new one)  Super+Shift+1…0
---   WS.carry(±1)  take window to prev / next                (no key since 2026-12-14: Super+Shift+N)
+--   WS.carry(±1)  take window to prev / next                Super+Shift+H/L
 --   WS.swap(±1)   move this workspace left / right          (no key since 2026-12-14: Super+Alt+H/L resize)
 --   WS.insert(±1) new empty workspace left / right of this   Super + +  (right of this one)
 --   WS.remove()   remove the current workspace              Super+Ctrl+Q
