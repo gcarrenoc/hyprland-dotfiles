@@ -129,7 +129,7 @@ LAPTOP = { output = "eDP-1", mode = "preferred", position = "0x0", scale = "auto
 KB_LAYOUT = "${layout:-us}"
 
 -- your own shortcuts, for example:
--- hl.bind("SUPER + B", hl.dsp.exec_cmd("uwsm app -- firefox"))
+-- hl.bind("SUPER + B", hl.dsp.exec_cmd("uwsm app -- firefox"), KEY("Apps", "Firefox"))   -- and a row in README.md (tests/keys_test.lua)
 LUA
     note "made ~/.config/hypr/local.lua (keyboard: ${layout:-us}) — edit it for your screen and shortcuts"
   fi

@@ -8,6 +8,18 @@ local app      = "uwsm app -- "                      -- launch as a proper syste
 local terminal = app .. "alacritty --config-file " .. HOME .. "/.config/alacritty/balcony.toml"
 local scripts  = HOME .. "/.config/hypr/scripts/"
 
+-- Every shortcut says what it does: the list on Super + I is built from these descriptions (scripts/keybinds),
+-- and tests/keys_test.lua checks that README.md lists the same keys with the same words.
+--   KEY("Section", "What it does")                        a shortcut of its own
+--   KEY("Section", "What it does", "Super + 1 … 9, 0")    the first of a group, with its keys as the README writes them
+--   KEY("Section")                                        the rest of that group (or keys the README explains in prose)
+--   other options (locked, repeating…) go in the 4th argument
+function KEY(section, action, keys, extra)
+    local o = extra or {}
+    o.description = section .. (action and (" | " .. action .. (keys and (" | " .. keys) or "")) or "")
+    return o
+end
+
 -- colours generated from the wallpaper (scripts/theme); fallback if missing
 -- What belongs to this person / laptop (screen, keyboard, own shortcuts) is in local.lua, which the
 -- installer never copies (it makes a template). It may set LAPTOP and KB_LAYOUT and add its own binds.
@@ -181,7 +193,7 @@ hl.window_rule({ name = "pip",               match = { title = "^(Picture.in.[Pp
 -- the same squircle corners, blur and border as apps: float, centered, focused
 hl.window_rule({ name = "rofi-menus", match = { class = "^(rofi|Rofi)$" }, float = true, center = true, stay_focused = true, pin = true })
 
--- Floating "fly" terminal (Alt+Return)
+-- Floating "fly" terminal (Alt+Enter)
 hl.window_rule({ name = "fly-term", match = { class = "^(fly-term)$" }, float = true, size = "900 550", center = true })
 
 -- Only the terminal is see-through (via its own config: ~/.config/alacritty/balcony.toml)
@@ -200,31 +212,33 @@ local M = "SUPER"
 local function run(cmd) return hl.dsp.exec_cmd(cmd) end
 
 -- Apps
-hl.bind(M .. " + T",                  run(terminal))                              -- like Pop!_OS (Super + Enter = adjustment mode: snap.lua)
-hl.bind("ALT + Return",               run(terminal .. " --class fly-term"))          -- floating terminal
-hl.bind(M .. " + Tab",                run(scripts .. "windows"))                    -- window switcher (recent first)
-hl.bind(M .. " + Space",              run(scripts .. "spotlight-toggle"))                  -- Spotlight: apps + files (↵ open / go to app, ⇧↵ new window / show in folder, ⌃↵ inside documents)
-hl.bind(M .. " + E",                  run(app .. "nautilus --new-window"))
-hl.bind(M .. " + V",                  run(scripts .. "clipboard"))                  -- clipboard history
-hl.bind(M .. " + I",                  run(scripts .. "keybinds"))                   -- list of all shortcuts
+hl.bind(M .. " + T",                  run(terminal), KEY("Apps", "Terminal"))                              -- like Pop!_OS (Super + Enter = adjustment mode: snap.lua)
+hl.bind("ALT + Return",               run(terminal .. " --class fly-term"), KEY("Apps", "Floating terminal"))          -- floating terminal
+hl.bind(M .. " + Tab",                run(scripts .. "windows"), KEY("Apps", "Window switcher"))                    -- window switcher (recent first)
+hl.bind(M .. " + Space",              run(scripts .. "spotlight-toggle"), KEY("Apps", "Spotlight"))                  -- Spotlight: apps + files (↵ open / go to app, ⇧↵ new window / show in folder, ⌃↵ inside documents)
+hl.bind(M .. " + E",                  run(app .. "nautilus --new-window"), KEY("Apps", "Files"))
+hl.bind(M .. " + V",                  run(scripts .. "clipboard"), KEY("Apps", "Clipboard history"))                  -- clipboard history
+hl.bind(M .. " + I",                  run(scripts .. "keybinds"), KEY("Apps", "This list of shortcuts"))                   -- list of all shortcuts
 
 -- Windows
-hl.bind(M .. " + Q",                  hl.dsp.window.close())
-hl.bind(M .. " + SHIFT + Q",          run(scripts .. "quit-app"))                   -- quit the app: all its windows + tray (like Cmd+Q)
-hl.bind(M .. " + G",                  hl.dsp.window.float({ action = "toggle" }))   -- float / tile, like Pop!_OS
-hl.bind(M .. " + M",                  hl.dsp.window.fullscreen({ mode = "maximized" }))   -- maximize and back, like Pop!_OS (a snapped window returns to its zone)
-hl.bind(M .. " + SHIFT + F",          hl.dsp.window.fullscreen({ mode = "fullscreen" }))
-hl.bind(M .. " + P",                  run(scripts .. "display"))                    -- displays: extend / mirror / external / laptop
+hl.bind(M .. " + Q",                  hl.dsp.window.close(), KEY("Windows", "Close window"))
+hl.bind(M .. " + SHIFT + Q",          run(scripts .. "quit-app"), KEY("Windows", "Quit the app"))                   -- quit the app: all its windows + tray (like Cmd+Q)
+hl.bind(M .. " + G",                  hl.dsp.window.float({ action = "toggle" }), KEY("Windows", "Float / tile"))   -- float / tile, like Pop!_OS
+hl.bind(M .. " + M",                  hl.dsp.window.fullscreen({ mode = "maximized" }), KEY("Windows", "Maximize"))   -- maximize and back, like Pop!_OS (a snapped window returns to its zone)
+hl.bind(M .. " + SHIFT + F",          hl.dsp.window.fullscreen({ mode = "fullscreen" }), KEY("Windows", "Real fullscreen"))
+hl.bind(M .. " + P",                  run(scripts .. "display"), KEY("Windows", "Displays"))                    -- displays: extend / mirror / external / laptop
 
-for key, dir in pairs({ h = "left", j = "down", k = "up", l = "right" }) do
-    hl.bind(M .. " + " .. key,           hl.dsp.focus({ direction = dir }))
+for _, kd in ipairs({ { "h", "left" }, { "j", "down" }, { "k", "up" }, { "l", "right" } }) do
+    local key, dir = kd[1], kd[2]
+    hl.bind(M .. " + " .. key,           hl.dsp.focus({ direction = dir }),
+            key == "h" and KEY("Windows", "Focus left / down / up / right", "Super + H / J / K / L") or KEY("Windows"))
 end
 -- Super + Enter (adjustment mode), Super + Ctrl + ←/→ (snap), Super + O (orientation): snap.lua
-hl.bind(M .. " + SHIFT + H",          function() WS.carry(-1) end)                        -- window to the previous workspace
-hl.bind(M .. " + SHIFT + L",          function() WS.carry(1) end)                         -- window to the next workspace
+hl.bind(M .. " + SHIFT + H",          function() WS.carry(-1) end, KEY("Workspaces", "Send the window to the previous / next workspace", "Super + Shift + H / L"))                        -- window to the previous workspace
+hl.bind(M .. " + SHIFT + L",          function() WS.carry(1) end, KEY("Workspaces"))                         -- window to the next workspace
 
-hl.bind(M .. " + mouse:272", hl.dsp.window.drag(),   { mouse = true })
-hl.bind(M .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
+hl.bind(M .. " + mouse:272", hl.dsp.window.drag(),   KEY("Windows", "Move window with the mouse", nil, { mouse = true }))
+hl.bind(M .. " + mouse:273", hl.dsp.window.resize(), KEY("Windows", "Resize", nil, { mouse = true }))
 
 -- Workspaces
 -- No gaps: workspace N only exists if 1…N-1 do (see workspaces.lua)
@@ -266,48 +280,50 @@ end, { release = true, ignore_mods = true, non_consuming = true, transparent = t
 
 for i = 1, 10 do
     local key = i % 10
-    hl.bind(M .. " + " .. key,         function() WS.go(i) end)
-    hl.bind(M .. " + SHIFT + " .. key, function() WS.send(i) end)
+    hl.bind(M .. " + " .. key,         function() WS.go(i) end,
+            i == 1 and KEY("Workspaces", "Go to workspace 1 … 10", "Super + 1 … 9, 0") or KEY("Workspaces"))
+    hl.bind(M .. " + SHIFT + " .. key, function() WS.send(i) end,
+            i == 1 and KEY("Workspaces", "Send window to workspace 1 … 10", "Super + Shift + 1 … 9, 0") or KEY("Workspaces"))
 end
-hl.bind(M .. " + mouse_down", function() WS.step(1) end)
-hl.bind(M .. " + mouse_up",   function() WS.step(-1) end)
-hl.bind(M .. " + CTRL + H",          function() WS.step(-1) end)                         -- previous workspace
-hl.bind(M .. " + CTRL + L",          function() WS.step(1) end)                          -- next workspace (at most one past the last used)
-hl.bind(M .. " + plus",               function() WS.insert(1) end)                        -- new empty workspace right after this one (the + key)
-hl.bind(M .. " + KP_Add",             function() WS.insert(1) end)                        -- (+ on a number pad)
-hl.bind(M .. " + CTRL + Q",           function() WS.remove() end)                         -- remove this workspace (windows → previous)
+hl.bind(M .. " + mouse_down", function() WS.step(1) end, KEY("Workspaces", "Next / previous workspace", "Super + scroll"))
+hl.bind(M .. " + mouse_up",   function() WS.step(-1) end, KEY("Workspaces"))
+hl.bind(M .. " + CTRL + H",          function() WS.step(-1) end, KEY("Workspaces", "Previous / next workspace", "Super + Ctrl + H / L"))                         -- previous workspace
+hl.bind(M .. " + CTRL + L",          function() WS.step(1) end, KEY("Workspaces"))                          -- next workspace (at most one past the last used)
+hl.bind(M .. " + plus",               function() WS.insert(1) end, KEY("Workspaces", "New empty workspace right after this one", "Super + +"))                        -- new empty workspace right after this one (the + key)
+hl.bind(M .. " + KP_Add",             function() WS.insert(1) end, KEY("Workspaces"))                        -- (+ on a number pad)
+hl.bind(M .. " + CTRL + Q",           function() WS.remove() end, KEY("Workspaces", "Remove the current workspace"))                         -- remove this workspace (windows → previous)
 
 -- Screenshots, colour picker
-hl.bind("Print",              run(scripts .. "panel screenshot"))   -- GNOME-style: selection / screen / window, photo or video
-hl.bind("SHIFT + Print",      run(scripts .. "screenshot full"))    -- whole screen at once
-hl.bind("ALT + Print",        run(scripts .. "screenshot window"))  -- the active window at once
-hl.bind(M .. " + SHIFT + A",  run(scripts .. "screenshot area"))   -- area → annotate in swappy
-hl.bind(M .. " + SHIFT + C",  run("hyprpicker -a"))
+hl.bind("Print",              run(scripts .. "panel screenshot"), KEY("Screenshots & tools", "Screenshot tool"))   -- GNOME-style: selection / screen / window, photo or video
+hl.bind("SHIFT + Print",      run(scripts .. "screenshot full"), KEY("Screenshots & tools", "Whole screen at once"))    -- whole screen at once
+hl.bind("ALT + Print",        run(scripts .. "screenshot window"), KEY("Screenshots & tools", "The active window at once"))  -- the active window at once
+hl.bind(M .. " + SHIFT + A",  run(scripts .. "screenshot area"), KEY("Screenshots & tools", "Select an area"))   -- area → annotate in swappy
+hl.bind(M .. " + SHIFT + C",  run("hyprpicker -a"), KEY("Screenshots & tools", "Colour picker"))
 
 -- Session
-hl.bind(M .. " + Escape",     run("loginctl lock-session"))
-hl.bind(M .. " + SHIFT + E",  run(scripts .. "powermenu"))
+hl.bind(M .. " + Escape",     run("loginctl lock-session"), KEY("Session", "Lock screen"))
+hl.bind(M .. " + SHIFT + E",  run(scripts .. "powermenu"), KEY("Session", "Power menu"))
 
 -- Notifications
-hl.bind(M .. " + N",          run("swaync-client -t -sw"))   -- Notification Center (open / close)
-hl.bind(M .. " + SHIFT + N",  run("swaync-client -C -sw"))   -- clear all notifications
+hl.bind(M .. " + N",          run("swaync-client -t -sw"), KEY("Session", "Notification Center"))   -- Notification Center (open / close)
+hl.bind(M .. " + SHIFT + N",  run("swaync-client -C -sw"), KEY("Session", "Clear all notifications"))   -- clear all notifications
 
 -- Panels of the bar (Esc closes)
-hl.bind(M .. " + CTRL + W",   run(scripts .. "panel wifi"))         -- Wi-Fi
-hl.bind(M .. " + CTRL + B",   run(scripts .. "panel bluetooth"))    -- Bluetooth
-hl.bind(M .. " + CTRL + S",   run(scripts .. "panel sound"))        -- sound
-hl.bind(M .. " + CTRL + D",   run(scripts .. "panel brightness"))   -- brightness and night light
-hl.bind(M .. " + CTRL + P",   run(scripts .. "panel battery"))      -- battery and power mode
+hl.bind(M .. " + CTRL + W",   run(scripts .. "panel wifi"), KEY("Panels", "Wi-Fi panel"))         -- Wi-Fi
+hl.bind(M .. " + CTRL + B",   run(scripts .. "panel bluetooth"), KEY("Panels", "Bluetooth panel"))    -- Bluetooth
+hl.bind(M .. " + CTRL + S",   run(scripts .. "panel sound"), KEY("Panels", "Sound panel"))        -- sound
+hl.bind(M .. " + CTRL + D",   run(scripts .. "panel brightness"), KEY("Panels", "Brightness and night light panel"))   -- brightness and night light
+hl.bind(M .. " + CTRL + P",   run(scripts .. "panel battery"), KEY("Panels", "Battery, power mode and Caffeinate panel"))      -- battery and power mode
 
 -- Media / brightness keys (with on-screen notification)
-hl.bind("XF86AudioRaiseVolume",  run(scripts .. "osd volume up"),     { locked = true, repeating = true })
-hl.bind("XF86AudioLowerVolume",  run(scripts .. "osd volume down"),   { locked = true, repeating = true })
-hl.bind("XF86AudioMute",         run(scripts .. "osd volume mute"),   { locked = true })
-hl.bind("XF86AudioMicMute",      run(scripts .. "osd mic mute"),      { locked = true })
-hl.bind("XF86MonBrightnessUp",   run(scripts .. "osd brightness up"),   { locked = true, repeating = true })
-hl.bind("XF86MonBrightnessDown", run(scripts .. "osd brightness down"), { locked = true, repeating = true })
-hl.bind("XF86AudioNext",  run("playerctl next"),       { locked = true })
-hl.bind("XF86AudioPause", run("playerctl play-pause"), { locked = true })
-hl.bind("XF86AudioPlay",  run("playerctl play-pause"), { locked = true })
-hl.bind("XF86AudioPrev",  run("playerctl previous"),   { locked = true })
+hl.bind("XF86AudioRaiseVolume",  run(scripts .. "osd volume up"),     KEY("Laptop keys", nil, nil, { locked = true, repeating = true }))
+hl.bind("XF86AudioLowerVolume",  run(scripts .. "osd volume down"),   KEY("Laptop keys", nil, nil, { locked = true, repeating = true }))
+hl.bind("XF86AudioMute",         run(scripts .. "osd volume mute"),   KEY("Laptop keys", nil, nil, { locked = true }))
+hl.bind("XF86AudioMicMute",      run(scripts .. "osd mic mute"),      KEY("Laptop keys", nil, nil, { locked = true }))
+hl.bind("XF86MonBrightnessUp",   run(scripts .. "osd brightness up"),   KEY("Laptop keys", nil, nil, { locked = true, repeating = true }))
+hl.bind("XF86MonBrightnessDown", run(scripts .. "osd brightness down"), KEY("Laptop keys", nil, nil, { locked = true, repeating = true }))
+hl.bind("XF86AudioNext",  run("playerctl next"), KEY("Laptop keys", nil, nil, { locked = true }))
+hl.bind("XF86AudioPause", run("playerctl play-pause"), KEY("Laptop keys", nil, nil, { locked = true }))
+hl.bind("XF86AudioPlay",  run("playerctl play-pause"), KEY("Laptop keys", nil, nil, { locked = true }))
+hl.bind("XF86AudioPrev",  run("playerctl previous"), KEY("Laptop keys", nil, nil, { locked = true }))
 

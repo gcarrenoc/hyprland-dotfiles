@@ -7,12 +7,14 @@ Hyprland 0.57. This is the only desktop now (GNOME was removed); the login scree
 
 ## Shortcuts
 
+Super + I lists the shortcuts Hyprland really has, each with the description it has in the config (`KEY("Section", "What it does")` in `hyprland.lua`, `local.lua`, `snap.lua`). The tables below say the same with more detail; before every commit a test checks that they list the same keys with the same words, so **a new or changed shortcut needs its row here too**.
+
 ### Apps
 
 | Keys | Action |
 |---|---|
 | `Super + T` | Terminal (Alacritty + Fish) |
-| `Alt + Return` | Floating terminal |
+| `Alt + Enter` | Floating terminal |
 | `Super + Tab` | Window switcher: most recent first, previous window pre-selected (`Super + Tab` → `Enter` flips back) |
 | `Super + Space` | **Spotlight** (opens as a search bar; type and the rest unfolds, or press `↓` for apps and recent files; wildcards find files: `*.pdf`, `week_?.ipynb`, `*report*`, `calculus *.pdf`, `inf285/*.ipynb`; results update as you type, in sections): **Top Hit** (a calculation like `100-36` or `5 km to mi`, else what you picked before for a similar search — it learns — else the best match) · **Applications** (also found by what they do, e.g. "browser") · **System** (lock, sleep, restart, shut down, log out, Wi-Fi, Bluetooth, Night Light, Do Not Disturb, Keep Awake, power mode, screenshot, empty trash, displays, notifications, clipboard, shortcuts) · **Documents · Folders · Images · Files** · **Search** the web / inside documents. **Quick Look** on the right: PDF first page, images, text, folder contents, details. **Enter** = open / go to the app / copy the result / run the action (restart, shut down, log out and empty trash ask for a second Enter) · **Shift + Enter** = app: new window · file: show in folder · **Ctrl + Enter** = search inside documents · **Esc** or Super + Space again closes |
 | `Super + E` | Files (Nautilus) |

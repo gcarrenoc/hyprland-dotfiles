@@ -1,15 +1,25 @@
 #!/usr/bin/env python3
 """Searchable list of the keyboard shortcuts (Super+I).
 
-Built from the tables in ~/.config/hypr/README.md (sections "Shortcuts" and
-"Terminal"), so it always matches the README/PDF. Each action is cut to its
-first phrase; the README keeps the details. Type to filter, Esc to close.
+The desktop's shortcuts come from Hyprland itself (hyprctl binds), each with the description it was
+given in the config: KEY("Section", "What it does") in hyprland.lua / local.lua / snap.lua. So the
+list always shows what is really bound. From ~/.config/hypr/README.md come only what Hyprland
+doesn't know: the order of the sections, the rows in plain text (drags, gestures) and the keys
+inside apps (PDF viewer, terminal). tests/keys_test.lua keeps the README in step with the config.
+Type to filter, Esc to close.
 """
-import html, re, subprocess
+import html
+import json
+import re
+import subprocess
 from pathlib import Path
 
 README = Path.home() / ".config/hypr/README.md"
 WANTED = ("Shortcuts", "Terminal")   # level-2 sections to include
+
+MODS = [(64, "Super"), (4, "Ctrl"), (8, "Alt"), (1, "Shift")]   # in the order the README writes them
+NAMES = {"Return": "Enter", "KP_Enter": "Enter", "period": ".", "plus": "+", "mouse:272": "left-drag",
+         "mouse:273": "right-drag", "left": "←", "right": "→", "up": "↑", "down": "↓"}
 
 
 def clean(t):
@@ -22,20 +32,57 @@ def short(action):   # "App launcher: Enter = go to…" → "App launcher"
     return re.split(r": | \(| · | → ", action)[0]
 
 
-groups, h2, section = {}, "", ""
+def keys_of(b):      # modmask 65, key "q" → "Super + Shift + Q"
+    key = NAMES.get(b["key"], b["key"].upper() if len(b["key"]) == 1 else b["key"])
+    return " + ".join([name for bit, name in MODS if b["modmask"] & bit] + [key])
+
+
+# the README: sections in order, and what Hyprland can't tell
+groups, readme_keys, h2, section = {}, {}, "", ""
 for line in README.read_text(encoding="utf-8").splitlines():
     if line.startswith("## "):
         h2 = line[3:].strip()
         section = re.sub(r"\s*\(.*\)$", "", h2)
+        if h2.startswith(WANTED):
+            groups.setdefault(section, [])
     elif line.startswith("### "):
         section = line[4:].strip()
+        if h2.startswith(WANTED):
+            groups.setdefault(section, [])
     elif h2.startswith(WANTED):
         if m := re.search(r"prefix is `([^`]+)`", line):
+            groups[section + f"  ·  prefix = {m[1]}"] = groups.pop(section)
             section += f"  ·  prefix = {m[1]}"
         elif line.startswith("|") and not re.match(r"^\|\s*-", line):
-            keys, action = [clean(c) for c in re.split(r"(?<!\\)\|", line.strip().strip("|"))][:2]
-            if keys.lower() != "keys" and "Super + I" not in keys:
-                groups.setdefault(section, []).append((keys, short(action)))
+            cells = re.split(r"(?<!\\)\|", line.strip().strip("|"))
+            keys, action = [clean(c) for c in cells][:2]
+            if keys.lower() == "keys":
+                continue
+            desktop = h2 == "Shortcuts" and "Zathura" not in section
+            if desktop and cells[0].strip().startswith("`"):
+                readme_keys[(section, keys)] = len(readme_keys)       # Hyprland's: only for the order
+            else:
+                groups[section].append((keys, short(action)))          # plain-text rows and apps' own keys
+
+# the shortcuts Hyprland has now, in the README's order within each section
+try:
+    binds = json.loads(subprocess.run(["hyprctl", "binds", "-j"], capture_output=True, text=True, check=True).stdout)
+except (OSError, subprocess.CalledProcessError, json.JSONDecodeError):
+    binds = []
+shortcuts = {}                                                       # section → [(README position, keys, action)]
+for b in binds:
+    if b.get("submap") or not b.get("has_description"):
+        continue
+    parts = [p.strip() for p in b["description"].split(" | ")]
+    if len(parts) < 2:
+        continue                                                     # the rest of a group (its first one is shown)
+    sec, action = parts[0], parts[1]
+    keys = parts[2] if len(parts) > 2 else keys_of(b)
+    if keys != "Super + I":                                          # not this list itself
+        shortcuts.setdefault(sec, []).append((readme_keys.get((sec, keys), len(readme_keys)), keys, action))
+for sec, rows in shortcuts.items():                                  # shortcuts first, then the plain-text rows
+    groups[sec] = [(k, a) for _, k, a in sorted(rows)] + groups.get(sec, [])
+groups = {s: rows for s, rows in groups.items() if rows}
 
 width = min(max(len(k) for rows in groups.values() for k, _ in rows), 32) + 3   # a long entry can't push the rest off
 lines = []
@@ -45,7 +92,7 @@ for section, rows in groups.items():
     lines += [f"<b>{html.escape(k.ljust(width))}</b>{html.escape(a)}\0meta\x1f{name}" for k, a in rows]
 
 subprocess.run(
-    [str(Path.home() / ".config/hypr/scripts/menu"), "-dmenu", "-i", "-markup-rows", "-no-custom", "-no-sort", "-selected-row", "1", "-p", "\uf11c",
+    [str(Path.home() / ".config/hypr/scripts/menu"), "-dmenu", "-i", "-markup-rows", "-no-custom", "-no-sort", "-selected-row", "1", "-p", "",
      "-theme-str",
      "window { width: 216.96mm; } listview { lines: 20; spacing: 0.53mm; } element { padding: 1.06mm 2.65mm; } "
      "element selected.normal { background-color: @background-alt; text-color: @foreground; }"],

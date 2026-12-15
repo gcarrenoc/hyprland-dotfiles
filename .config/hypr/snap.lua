@@ -868,10 +868,12 @@ end
 
 hl.on("window.destroy", function(w) if w and w.address then zones[w.address], saved[w.address] = nil, nil end end)
 
-hl.bind("SUPER + Return", function() S.adjust_begin() end)
-hl.bind("SUPER + KP_Enter", function() S.adjust_begin() end)
-hl.bind("SUPER + CTRL + left", function() local w = hl.get_active_window(); if w then S.place(w, "left") end end)
-hl.bind("SUPER + CTRL + right", function() local w = hl.get_active_window(); if w then S.place(w, "right") end end)
-hl.bind("SUPER + O", function() S.toggle_split() end)
+local key = KEY or function() end        -- shortcut descriptions (hyprland.lua); absent in the tests
+hl.bind("SUPER + Return", function() S.adjust_begin() end, key("Windows", "Adjustment mode", "Super + Enter"))
+hl.bind("SUPER + KP_Enter", function() S.adjust_begin() end, key("Windows"))
+hl.bind("SUPER + CTRL + left", function() local w = hl.get_active_window(); if w then S.place(w, "left") end end,
+        key("Windows", "Snap to the left / right half", "Super + Ctrl + ← / →"))
+hl.bind("SUPER + CTRL + right", function() local w = hl.get_active_window(); if w then S.place(w, "right") end end, key("Windows"))
+hl.bind("SUPER + O", function() S.toggle_split() end, key("Windows", "Side by side ↔ stacked"))
 
 return S
