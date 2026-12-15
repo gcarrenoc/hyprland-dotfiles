@@ -39,9 +39,9 @@ def watch():
         line = {"text": "", "class": "absent", "tooltip": ""}
         if plugged:
             try:
-                line = {"text": FA.format(ICON) + "​", "class": "on", "tooltip": describe(m.status())}
+                line = {"text": FA.format(ICON) + "\u200b", "class": "on", "tooltip": describe(m.status())}
             except m.DawnError as e:
-                line = {"text": FA.format(ICON) + "​", "class": "error", "tooltip": f"{m.NAME}: {e}"}
+                line = {"text": FA.format(ICON) + "\u200b", "class": "error", "tooltip": f"{m.NAME}: {e}"}
         out = json.dumps(line, ensure_ascii=False)
         if out != last:
             print(out, flush=True)

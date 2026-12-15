@@ -23,7 +23,7 @@ import gi
 gi.require_version("Graphene", "1.0")
 gi.require_version("Gsk", "4.0")
 gi.require_version("GdkPixbuf", "2.0")
-from base import G, Gdk, GLib, Gtk, Layer, box, out
+from base import Gdk, GLib, Gtk, Layer, box, out
 from gi.repository import GdkPixbuf, Graphene, Gsk
 
 PICTURES = Path(subprocess.run(["xdg-user-dir", "PICTURES"], capture_output=True, text=True).stdout.strip()

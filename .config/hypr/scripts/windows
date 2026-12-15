@@ -52,7 +52,7 @@ for c in clients:
              + (f"  <span alpha='85%'>{html.escape(title[:70])}</span>" if title else "")
              + f"   <span alpha='75%'>{where}</span>")
     while label in by_label:          # identical rows (e.g. two equal terminals)
-        label += "​"
+        label += "\u200b"
     by_label[label] = c
     rows.append(f"{label}\0icon\x1f{icon}")
 

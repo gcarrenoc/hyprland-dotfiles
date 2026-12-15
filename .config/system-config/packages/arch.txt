@@ -121,7 +121,9 @@ refind
 reflector
 rofi
 rsync
+ruff
 sddm
+shellcheck
 showtime
 slurp
 smartmontools

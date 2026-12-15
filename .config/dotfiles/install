@@ -170,7 +170,9 @@ done
 
 # ---- services
 svc=() tim=()
-for c in "${CHOSEN[@]}"; do svc+=(${SERVICES[$c]:-}); tim+=(${TIMERS[$c]:-}); done
+for c in "${CHOSEN[@]}"; do   # each entry may name several units, separated by spaces
+  read -ra c_svc <<< "${SERVICES[$c]:-}"; read -ra c_tim <<< "${TIMERS[$c]:-}"; svc+=("${c_svc[@]}"); tim+=("${c_tim[@]}")
+done
 if (( SVC && ${#svc[@]} + ${#tim[@]} )); then
   run systemctl --user daemon-reload
   (( ${#svc[@]} )) && run systemctl --user enable "${svc[@]}"

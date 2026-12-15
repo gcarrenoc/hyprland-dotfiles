@@ -9,7 +9,7 @@ goes to ~/.local/opt/pandoc/<version>; `current` points at the one in use and ~/
 it, so the switch is one atomic rename. The previous version is kept (to go back), older ones removed.
 Runs daily and after login (pandoc-update.timer). Exit 75 = try again later (offline), 1 = notified.
 """
-import hashlib, json, os, re, shutil, subprocess, sys, tarfile, tempfile, urllib.request
+import hashlib, json, re, shutil, subprocess, sys, tarfile, tempfile, urllib.request
 from pathlib import Path
 
 HOME = Path.home()

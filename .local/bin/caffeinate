@@ -54,12 +54,12 @@ parse_duration() { # 2h, 45m, 1h30m, 90 (minutes), inf -> seconds or "inf"
 }
 
 start() { # $1 = seconds|inf, $2 = full|system
-  local secs=$1 mode=$2 end until_txt what reason
+  local secs=$1 mode=$2 end until_txt reason
   is_active && systemctl --user stop "$UNIT"
   if [[ $mode == system ]]; then
-    what=(--inhibit=suspend); reason="Keeping the system awake"
+    reason="Keeping the system awake"
   else
-    what=(--inhibit=idle --inhibit=suspend); reason="Keeping the screen and system awake"
+    reason="Keeping the screen and system awake"
   fi
   if [[ $secs == inf ]]; then
     end=inf; until_txt="indefinitely"
@@ -68,7 +68,7 @@ start() { # $1 = seconds|inf, $2 = full|system
   fi
   # a systemd inhibitor (hypridle honours "idle")
   local sd_what hold cmd
-  [[ $mode == system ]] && sd_what=sleep || sd_what=idle:sleep
+  [[ $mode == system ]] && sd_what="sleep" || sd_what="idle:sleep"
   [[ $secs == inf ]] && hold=(sleep infinity) || hold=(sleep "$secs")
   cmd=(systemd-inhibit --what="$sd_what" --who=caffeinate --why="$reason" --mode=block "${hold[@]}")
   systemd-run --user --quiet --collect --unit="$UNIT" \

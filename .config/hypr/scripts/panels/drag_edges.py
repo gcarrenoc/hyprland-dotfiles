@@ -41,6 +41,20 @@ def go(n):
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
+
+def walk(o, depth, found, coords):
+    """Collect the bar's numbered workspace buttons under o: (number, x, width, y, height), in coords."""
+    if depth > 10 or o is None:
+        return
+    if o.get_role_name() == "button":
+        m = re.match(r"\s*(\d+)\b", o.get_name() or "")
+        if m:
+            e = o.get_extents(coords)
+            found.append((int(m.group(1)), e.x, e.width, e.y, e.height))
+        return
+    for k in range(o.get_child_count()):
+        walk(o.get_child_at_index(k), depth + 1, found, coords)
+
 def waybar_buttons(connector):
     """[(workspace, x, width, y, height)] of the workspace buttons on this screen's bar, from AT-SPI.
     Blocking D-Bus calls: run it off the GTK main loop (this app is on the bus too and must stay free to answer)."""
@@ -58,20 +72,7 @@ def waybar_buttons(connector):
             continue
         for f in range(app.get_child_count()):
             found = []
-
-            def walk(o, depth):
-                if depth > 10 or o is None:
-                    return
-                if o.get_role_name() == "button":
-                    m = re.match(r"\s*(\d+)\b", o.get_name() or "")
-                    if m:
-                        e = o.get_extents(Atspi.CoordType.WINDOW)
-                        found.append((int(m.group(1)), e.x, e.width, e.y, e.height))
-                    return
-                for k in range(o.get_child_count()):
-                    walk(o.get_child_at_index(k), depth + 1)
-
-            walk(app.get_child_at_index(f), 0)
+            walk(app.get_child_at_index(f), 0, found, Atspi.CoordType.WINDOW)
             if found:
                 bars.append(found)
     if len(bars) <= 1:

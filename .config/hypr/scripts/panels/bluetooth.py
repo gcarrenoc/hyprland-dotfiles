@@ -7,7 +7,7 @@ Talks to BlueZ over D-Bus. Looks for devices only while open. Pairing started he
 and only for that device; requests coming from other devices go to blueman-applet as before.
 """
 import subprocess
-from base import DropPanel, G, Gio, GLib, Gtk, box, button, launch, fa, text
+from base import DropPanel, Gio, GLib, Gtk, box, button, launch, fa, text
 
 DEV, ADAPTER, BATTERY, PROPS = "org.bluez.Device1", "org.bluez.Adapter1", "org.bluez.Battery1", "org.freedesktop.DBus.Properties"
 AGENT_PATH = "/local/BarPanels/agent"

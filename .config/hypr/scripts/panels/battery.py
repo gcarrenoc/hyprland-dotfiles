@@ -10,7 +10,7 @@ Power modes: power-profiles-daemon over D-Bus, so a change made elsewhere (Spotl
 """
 import subprocess
 from pathlib import Path
-from base import DropPanel, G, Gio, GLib, Gtk, box, button, fa, text
+from base import DropPanel, Gio, GLib, Gtk, box, button, fa, text
 
 BAT = next(iter(sorted(Path("/sys/class/power_supply").glob("BAT*"))), Path("/sys/class/power_supply/BAT0"))
 CAFFEINATE = str(Path.home() / ".local/bin/caffeinate")

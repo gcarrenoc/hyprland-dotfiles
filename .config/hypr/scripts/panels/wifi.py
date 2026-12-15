@@ -14,9 +14,9 @@ are set up here too, the way universities set them up: PEAP with MSCHAPv2, TLS 1
 stall on TLS 1.3), the server's certificate not checked (what USM's own guides say; DI's server uses a
 private certificate authority, which has expired, so its dates are not checked either). "Advanced…" opens the full settings for anything else. Scans only while open.
 """
-import subprocess, time
+import subprocess
 import gi
-from base import DropPanel, G, Gdk, GLib, Gtk, Pango, box, button, launch, fa, text
+from base import DropPanel, GLib, Gtk, box, button, launch, fa, text
 gi.require_version("NM", "1.0")
 from gi.repository import NM
 

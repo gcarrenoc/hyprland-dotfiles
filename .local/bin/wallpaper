@@ -14,7 +14,7 @@ if [[ $1 == --setup-login || ${2:-} == --login ]]; then
 fi
 src=$(readlink -f "$1") || { echo "wallpaper: '$1' not found" >&2; exit 1; }
 [[ -f $src ]] || { echo "wallpaper: '$1' is not a file" >&2; exit 1; }
-file --mime-type -b "$src" | grep -q '^image/' || { echo "wallpaper: '$1' is not an image" >&2; exit 1; }
+[[ $(file --mime-type -b "$src") == image/* ]] || { echo "wallpaper: '$1' is not an image" >&2; exit 1; }
 
 mkdir -p "$DIR"
 dest="$DIR/$(basename "$src")"

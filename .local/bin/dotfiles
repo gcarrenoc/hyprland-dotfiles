@@ -58,6 +58,6 @@ case ${1:-status} in
     if "${GIT[@]}" diff --cached --quiet; then echo "Nothing changed."; exit 0; fi
     "${GIT[@]}" commit -q -m "${2:-Update $(date '+%Y-%m-%d %H:%M')}"
     "${GIT[@]}" log --oneline -1
-    if "${GIT[@]}" remote | grep -q .; then "${GIT[@]}" push -q && echo "Pushed to GitHub."; fi ;;
+    if [[ -n $("${GIT[@]}" remote) ]]; then "${GIT[@]}" push -q && echo "Pushed to GitHub."; fi ;;
   *) exec "${GIT[@]}" "$@" ;;
 esac

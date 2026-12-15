@@ -8,7 +8,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Gdk", "4.0")
 gi.require_version("Gtk4LayerShell", "1.0")
-from gi.repository import Gdk, Gio, GLib, Gtk, Gtk4LayerShell as Layer, Pango
+from gi.repository import Gdk, Gio, GLib, Gtk, Gtk4LayerShell as Layer, Pango   # noqa: F401 (Gio, GLib: re-exported to the panels)
 
 COLORS = Path.home() / ".config/rofi/colors.rasi"
 WIDTH = 340

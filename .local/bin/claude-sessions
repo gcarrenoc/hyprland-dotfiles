@@ -11,7 +11,7 @@ Sessions live in ~/.claude/projects/<folder>/<id>.jsonl (+ <id>/ next to it,
 ~/.claude/session-env/<id>, ~/.claude/file-history/<id>). Open sessions are read
 from ~/.claude/sessions/<pid>.json (only records whose process is still alive).
 """
-import json, os, shutil, sys, time
+import json, shutil, sys, time
 from pathlib import Path
 
 CLAUDE = Path.home() / ".claude"

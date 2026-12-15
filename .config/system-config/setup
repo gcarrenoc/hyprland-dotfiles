@@ -17,7 +17,8 @@ if [[ $HOME != /home/gcarreno ]] && ask "Point the config files at $HOME instead
     while read -r f; do [[ $f == *system-config/setup ]] || sed -i "s|/home/gcarreno|$HOME|g" "$HOME/$f"; done
 fi
 if ask "Install the Arch packages ($(wc -l < "$DIR/packages/arch.txt"))?"; then
-  sudo pacman -Syu --needed $(comm -12 <(sort "$DIR/packages/arch.txt") <(pacman -Slq | sort -u))
+  mapfile -t pkgs < <(comm -12 <(sort "$DIR/packages/arch.txt") <(pacman -Slq | sort -u))   # only those still in the repos
+  sudo pacman -Syu --needed "${pkgs[@]}"
 fi
 if [[ -s $DIR/packages/flatpak.txt ]] && ask "Install the Flatpak apps?"; then
   flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo

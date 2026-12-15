@@ -559,7 +559,7 @@ class Spotlight(Gtk.ApplicationWindow):
 
     def load_files(self):
         files = []
-        for mtime, p, is_dir in find_entries():
+        for _mtime, p, is_dir in find_entries():
             d = pretty_dir(p)
             icon, ctype, section = file_type(p, is_dir)
             files.append({"kind": "file", "section": section, "key": f"file:{p}", "target": p, "icon": icon,

@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Claude Code sessions — loaded from ~/.bashrc
 #   cnew [folder] [options] [prompt]  new conversation (here, or in that folder) — cnew -h
 #   cpick                            choose a saved conversation (fzf + preview) and resume it in its folder
