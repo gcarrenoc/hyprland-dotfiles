@@ -26,7 +26,8 @@ if [[ $status == Discharging ]]; then
     notify -u critical -i battery-empty "Battery at ${cap}%" "$what now — plug in the charger."
     sleep 5; systemctl "$how" || systemctl suspend
   elif (( cap <= CRIT && warned < 2 )); then
-    notify -u critical -i battery-caution "Battery at ${cap}% — plug in now" "The laptop will suspend at ${SUSPEND}%."
+    action=suspend; "$HOME/.config/hypr/scripts/hibernate" --auto && action=hibernate
+    notify -u critical -i battery-caution "Battery at ${cap}% — plug in now" "The laptop will ${action} at ${SUSPEND}%."
     warned=2
   elif (( cap <= LOW && warned < 1 )); then
     notify -u critical -i battery-low "Battery low: ${cap}%" "About time to plug in the charger."
